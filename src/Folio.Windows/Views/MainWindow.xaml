@@ -1,0 +1,248 @@
+<Window
+    x:Class="Folio.Windows.Views.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:views="using:Folio.Windows.Views"
+    Title="Folio">
+
+    <Grid x:Name="WindowRoot" KeyDown="WindowRoot_KeyDown">
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TitleBarRow" Height="48" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Native Integrated Windows 11 Title Bar + Toolbar -->
+        <Grid
+            x:Name="AppTitleBar"
+            Grid.Row="0"
+            Padding="12,0,148,0"
+            ColumnSpacing="8"
+            Background="Transparent"
+            SizeChanged="AppTitleBar_SizeChanged">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <!-- Left Navigation Cluster -->
+            <StackPanel
+                x:Name="LeftBarCluster"
+                Grid.Column="0"
+                Orientation="Horizontal"
+                Spacing="4"
+                VerticalAlignment="Center">
+                <Image
+                    Source="ms-appx:///Assets/Square44x44Logo.png"
+                    Width="18"
+                    Height="18"
+                    Margin="2,0,6,0"
+                    VerticalAlignment="Center" />
+
+                <Button
+                    x:Name="ToggleSidebarBtn"
+                    Padding="7,6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ToolTipService.ToolTip="サイドバーの表示切替"
+                    Click="ToggleSidebar_Click">
+                    <FontIcon Glyph="&#xE700;" FontSize="14" />
+                </Button>
+
+                <Button
+                    x:Name="BackBtn"
+                    Padding="7,6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    IsEnabled="False"
+                    ToolTipService.ToolTip="戻る (Alt+Left)"
+                    Click="Back_Click">
+                    <FontIcon Glyph="&#xE72B;" FontSize="13" />
+                </Button>
+
+                <Button
+                    x:Name="ForwardBtn"
+                    Padding="7,6"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    IsEnabled="False"
+                    ToolTipService.ToolTip="進む (Alt+Right)"
+                    Click="Forward_Click">
+                    <FontIcon Glyph="&#xE72A;" FontSize="13" />
+                </Button>
+
+                <StackPanel Margin="6,0,0,0" VerticalAlignment="Center" MaxWidth="260">
+                    <TextBlock
+                        x:Name="TitleText"
+                        Text="すべての作品"
+                        FontSize="13"
+                        FontWeight="SemiBold"
+                        TextTrimming="CharacterEllipsis"
+                        MaxLines="1" />
+                    <TextBlock
+                        x:Name="SubtitleText"
+                        FontSize="11"
+                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                        TextTrimming="CharacterEllipsis"
+                        MaxLines="1"
+                        Visibility="Collapsed" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- Middle Drag Spacer -->
+            <Border Grid.Column="1" Background="Transparent" />
+
+            <!-- Right Search & Actions Cluster -->
+            <StackPanel
+                x:Name="RightBarCluster"
+                Grid.Column="2"
+                Orientation="Horizontal"
+                Spacing="6"
+                VerticalAlignment="Center">
+
+                <toolkit:Segmented
+                    x:Name="SearchModeSegmented"
+                    SelectionChanged="SearchModeSegmented_SelectionChanged"
+                    ToolTipService.ToolTip="通常の文字検索とローカルAI検索を切り替えます">
+                    <toolkit:SegmentedItem Content="文字検索" Tag="text" />
+                    <toolkit:SegmentedItem Content="AI検索" Tag="ai" />
+                </toolkit:Segmented>
+
+                <AutoSuggestBox
+                    x:Name="SearchBox"
+                    Width="256"
+                    QueryIcon="Find"
+                    PlaceholderText="タイトル・作者・タグ・URLで検索 (Ctrl+F)"
+                    AutomationProperties.Name="検索ボックス"
+                    TextChanged="SearchBox_TextChanged" />
+
+                <!-- Sort & Settings Menu -->
+                <DropDownButton
+                    x:Name="OptionsBtn"
+                    Padding="8,6"
+                    ToolTipService.ToolTip="並び替え・同期・AIインデックス・設定">
+                    <DropDownButton.Content>
+                        <FontIcon Glyph="&#xE8CB;" FontSize="14" />
+                    </DropDownButton.Content>
+                    <DropDownButton.Flyout>
+                        <MenuFlyout>
+                            <MenuFlyoutSubItem Text="並び順" Icon="{x:Null}">
+                                <RadioMenuFlyoutItem x:Name="SortNewestItem" Text="新しい順" GroupName="SortOrder" Click="SortNewest_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortOldestItem" Text="古い順" GroupName="SortOrder" Click="SortOldest_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortTitleItem" Text="タイトル順" GroupName="SortOrder" Click="SortTitle_Click" />
+                                <RadioMenuFlyoutItem x:Name="SortArtistItem" Text="作者順" GroupName="SortOrder" Click="SortArtist_Click" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSubItem Text="外観テーマ">
+                                <RadioMenuFlyoutItem x:Name="ThemeSystemItem" Text="システム設定に合わせる" GroupName="ThemePref" Click="ThemeSystem_Click" />
+                                <RadioMenuFlyoutItem x:Name="ThemeLightItem" Text="ライト" GroupName="ThemePref" Click="ThemeLight_Click" />
+                                <RadioMenuFlyoutItem x:Name="ThemeDarkItem" Text="ダーク" GroupName="ThemePref" Click="ThemeDark_Click" />
+                            </MenuFlyoutSubItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="フォルダから作品を取り込む..." Click="ImportFolder_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE8B7;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="AI検索インデックスを再構築" Click="ReindexAi_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE9D9;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem x:Name="DownloadAiMenuItem" Text="AI検索モデルを取得 / 検証..." Click="DownloadAiModels_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE896;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="Google Drive 同期設定..." Click="OpenSyncSettings_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE753;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                            <MenuFlyoutItem Text="アップデートを確認..." Click="CheckUpdates_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE896;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
+                        </MenuFlyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+
+                <!-- Sync Button -->
+                <Button
+                    x:Name="SyncBtn"
+                    Padding="8,6"
+                    ToolTipService.ToolTip="Google Drive と同期 (Ctrl+Shift+S)"
+                    Click="SyncBtn_Click">
+                    <Grid>
+                        <FontIcon x:Name="SyncIcon" Glyph="&#xE895;" FontSize="14" />
+                        <ProgressRing x:Name="SyncSpinner" Width="14" Height="14" IsActive="False" Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <!-- Update Button -->
+                <Button
+                    x:Name="UpdateBtn"
+                    Padding="8,6"
+                    ToolTipService.ToolTip="アップデートを確認"
+                    Click="UpdateBtn_Click">
+                    <Grid>
+                        <FontIcon x:Name="UpdateIcon" Glyph="&#xE896;" FontSize="14" />
+                        <Ellipse
+                            x:Name="UpdateDot"
+                            Width="6"
+                            Height="6"
+                            Fill="{ThemeResource AccentFillColorDefaultBrush}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Margin="0,-2,-2,0"
+                            Visibility="Collapsed" />
+                    </Grid>
+                </Button>
+
+                <!-- Add from X link -->
+                <Button
+                    x:Name="XLinkBtn"
+                    Padding="8,6"
+                    ToolTipService.ToolTip="Xのリンクから作品を追加 (Ctrl+L)"
+                    Click="XLinkBtn_Click">
+                    <FontIcon Glyph="&#xE71B;" FontSize="14" />
+                </Button>
+
+                <!-- Add from Files -->
+                <Button
+                    x:Name="AddBtn"
+                    Padding="8,6"
+                    Style="{StaticResource AccentButtonStyle}"
+                    ToolTipService.ToolTip="作品を追加 (Ctrl+O / Ctrl+N)"
+                    Click="AddFilesBtn_Click">
+                    <FontIcon Glyph="&#xE710;" FontSize="14" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Main SplitView -->
+        <SplitView
+            x:Name="MainSplitView"
+            Grid.Row="1"
+            DisplayMode="Inline"
+            IsPaneOpen="True"
+            OpenPaneLength="242"
+            PaneBackground="Transparent">
+            <SplitView.Pane>
+                <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,1,0">
+                    <views:SidebarView x:Name="Sidebar" />
+                </Border>
+            </SplitView.Pane>
+            <SplitView.Content>
+                <Border BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}" BorderThickness="0,1,0,0">
+                    <Grid>
+                        <views:GalleryGridView x:Name="GalleryView" />
+                        <views:ArtworkDetailView x:Name="DetailView" Visibility="Collapsed" />
+                    </Grid>
+                </Border>
+            </SplitView.Content>
+        </SplitView>
+    </Grid>
+</Window>

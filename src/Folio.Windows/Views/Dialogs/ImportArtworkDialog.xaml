@@ -1,0 +1,107 @@
+<ContentDialog
+    x:Class="Folio.Windows.Views.Dialogs.ImportArtworkDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Folio.Windows.Controls"
+    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    Title="作品の追加"
+    PrimaryButtonText="作品を追加"
+    CloseButtonText="キャンセル"
+    DefaultButton="Primary"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+    CloseButtonClick="ContentDialog_CloseButtonClick">
+
+    <ScrollViewer MaxHeight="560" VerticalScrollBarVisibility="Auto">
+        <StackPanel Spacing="14" Width="480" Padding="0,4,8,4">
+            <!-- Selected Images Strip -->
+            <StackPanel Spacing="8">
+                <TextBlock
+                    x:Name="ImagesCountText"
+                    Style="{StaticResource CaptionTextBlockStyle}"
+                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
+                    <StackPanel x:Name="PageStripPanel" Orientation="Horizontal" Spacing="10" Padding="0,2" />
+                </ScrollViewer>
+
+                <RadioButtons
+                    x:Name="ImportModeRadio"
+                    Header="登録方法"
+                    SelectionChanged="ImportModeRadio_SelectionChanged"
+                    Visibility="Collapsed">
+                    <RadioButton Content="1つの作品としてまとめる（複数枚）" IsChecked="True" />
+                    <RadioButton Content="1枚ずつ別の作品として登録" />
+                </RadioButtons>
+            </StackPanel>
+
+            <!-- Title & Artist -->
+            <StackPanel x:Name="TitlePanel" Spacing="4">
+                <TextBlock Text="タイトル" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="TitleBox" PlaceholderText="空欄の場合はファイル名を使用" />
+            </StackPanel>
+
+            <StackPanel Spacing="6">
+                <TextBlock Text="作者" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="ArtistBox" PlaceholderText="作者名を入力" />
+                <ScrollViewer x:Name="ArtistSuggestionsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" Visibility="Collapsed">
+                    <StackPanel x:Name="ArtistSuggestionsPanel" Orientation="Horizontal" Spacing="6" />
+                </ScrollViewer>
+            </StackPanel>
+
+            <!-- Work Kind -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="区分" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <toolkit:Segmented x:Name="WorkKindSegmented" HorizontalAlignment="Stretch" SelectionChanged="WorkKindSegmented_SelectionChanged">
+                    <toolkit:SegmentedItem Content="オリジナル" Tag="original" />
+                    <toolkit:SegmentedItem Content="二次創作" Tag="derivative" />
+                </toolkit:Segmented>
+            </StackPanel>
+
+            <!-- Source Series -->
+            <StackPanel x:Name="SeriesPanel" Spacing="6" Visibility="Collapsed">
+                <TextBlock Text="元作品" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="SeriesBox" PlaceholderText="作品名・シリーズ名を入力" />
+                <ScrollViewer x:Name="SeriesSuggestionsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" Visibility="Collapsed">
+                    <StackPanel x:Name="SeriesSuggestionsPanel" Orientation="Horizontal" Spacing="6" />
+                </ScrollViewer>
+            </StackPanel>
+
+            <!-- Characters & Tags -->
+            <controls:ChipTokenEditor
+                x:Name="CharactersEditor"
+                Title="キャラクター"
+                Placeholder="カンマ区切りまたはEnterで追加" />
+
+            <controls:ChipTokenEditor
+                x:Name="TagsEditor"
+                Title="タグ"
+                Placeholder="カンマ区切りまたはEnterで追加" />
+
+            <!-- Source Link -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="元リンク（pixiv / X など）" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="SourceUrlBox" Grid.Column="0" PlaceholderText="https://www.pixiv.net/artworks/..." />
+                    <Button Grid.Column="1" Content="ペースト" Click="PasteUrl_Click" />
+                </Grid>
+                <TextBox x:Name="SourceLabelBox" PlaceholderText="表示名（空欄時はURLから自動判定）" />
+            </StackPanel>
+
+            <!-- Note -->
+            <StackPanel x:Name="NotePanel" Spacing="4">
+                <TextBlock Text="メモ" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <TextBox x:Name="NoteBox" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="64" PlaceholderText="任意のメモ" />
+            </StackPanel>
+
+            <TextBlock
+                x:Name="ErrorText"
+                Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                FontSize="12"
+                TextWrapping="Wrap"
+                Visibility="Collapsed" />
+        </StackPanel>
+    </ScrollViewer>
+</ContentDialog>

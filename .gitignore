@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+dist/
+*.user
+*.suo
+*.log
+TestResults/
+models/*.onnx
+!models/.gitkeep
+oauth-defaults.json
+**/oauth-defaults.json
+*.secrets.json

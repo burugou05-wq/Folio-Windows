@@ -1,0 +1,56 @@
+<ContentDialog
+    x:Class="Folio.Windows.Views.Dialogs.UpdateDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="ソフトウェアアップデート"
+    PrimaryButtonText="アップデートして再起動"
+    SecondaryButtonText="再確認"
+    CloseButtonText="閉じる"
+    DefaultButton="Primary"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick"
+    SecondaryButtonClick="ContentDialog_SecondaryButtonClick">
+
+    <StackPanel Spacing="12" Width="440" Padding="0,4,0,0">
+        <TextBlock
+            x:Name="CurrentVersionText"
+            Style="{StaticResource CaptionTextBlockStyle}"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+
+        <StackPanel x:Name="ProgressPanel" Spacing="6" Visibility="Collapsed">
+            <ProgressBar x:Name="DownloadBar" IsIndeterminate="True" />
+            <TextBlock x:Name="ProgressLabel" Style="{StaticResource CaptionTextBlockStyle}" />
+        </StackPanel>
+
+        <StackPanel x:Name="MessagePanel" Spacing="6">
+            <TextBlock x:Name="HeadlineText" Style="{StaticResource BodyStrongTextBlockStyle}" />
+            <TextBlock x:Name="DetailText" TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
+
+        <Border
+            x:Name="ReleaseNotesBox"
+            MaxHeight="160"
+            Padding="10"
+            CornerRadius="6"
+            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                <TextBlock x:Name="ReleaseNotesText" FontSize="12" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+            </ScrollViewer>
+        </Border>
+
+        <HyperlinkButton
+            x:Name="OpenGitHubLink"
+            Content="GitHub Releases で開く"
+            Padding="0"
+            Visibility="Collapsed"
+            Click="OpenGitHub_Click" />
+
+        <CheckBox
+            x:Name="AutoCheckBox"
+            Content="起動時に新しいリリースを自動で確認する"
+            Checked="AutoCheckBox_Changed"
+            Unchecked="AutoCheckBox_Changed" />
+    </StackPanel>
+</ContentDialog>
