@@ -1,3 +1,4 @@
+using Folio.Core.Helpers;
 using Folio.Core.Models;
 using Folio.Storage;
 using Folio.Windows.Controls;
@@ -29,6 +30,7 @@ public sealed partial class ArtworkDetailView : UserControl
     private global::Windows.Foundation.Point _panStartPoint;
     private double _panStartHOffset;
     private double _panStartVOffset;
+    private readonly ViewerGestureHelper.HorizontalSwipeAccumulator _horizontalSwipe = new();
 
     private readonly List<FrameworkElement> _verticalPageContainers = [];
 
@@ -42,6 +44,10 @@ public sealed partial class ArtworkDetailView : UserControl
         InitializeComponent();
 
         LayoutSegmented.SelectedIndex = 1;
+        CanvasHost.AddHandler(
+            UIElement.PointerWheelChangedEvent,
+            new PointerEventHandler(Canvas_PointerWheelChanged),
+            handledEventsToo: true);
 
         CharactersEditor.ItemAdded += async name =>
         {
@@ -605,8 +611,17 @@ public sealed partial class ArtworkDetailView : UserControl
 
     private void SinglePageStage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        SetZoom(_zoomScale > 1.15 ? 1.0 : 2.0);
+        SetZoom(_zoomScale > 1.15 ? 1.0 : 2.0, preserveCenter: true);
         e.Handled = true;
+    }
+
+    private void SinglePageStage_ManipulationDelta(object sender, ManipulationDeltaRoutedEventArgs e)
+    {
+        if (Math.Abs(e.Delta.Scale - 1.0f) > 0.002f)
+        {
+            SetZoom(_zoomScale * e.Delta.Scale, preserveCenter: true);
+            e.Handled = true;
+        }
     }
 
     private void SinglePageScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -658,13 +673,37 @@ public sealed partial class ArtworkDetailView : UserControl
         }
     }
 
-    private void SetZoom(double newScale)
+    private void SetZoom(double newScale, bool preserveCenter = false)
     {
-        _zoomScale = Math.Clamp(newScale, 0.5, 4.0);
+        double clamped = Math.Clamp(newScale, ViewerGestureHelper.MinZoomScale, ViewerGestureHelper.MaxZoomScale);
+        if (Math.Abs(clamped - _zoomScale) < 0.0001) return;
+
+        ScrollViewer activeScroller = _layoutMode == ViewerLayoutMode.SinglePage ? SinglePageScrollViewer : VerticalScrollViewer;
+        double hRatio = 0.5;
+        double vRatio = 0.5;
+        if (preserveCenter && activeScroller.ExtentWidth > 0 && activeScroller.ExtentHeight > 0)
+        {
+            hRatio = (activeScroller.HorizontalOffset + activeScroller.ViewportWidth / 2.0) / activeScroller.ExtentWidth;
+            vRatio = (activeScroller.VerticalOffset + activeScroller.ViewportHeight / 2.0) / activeScroller.ExtentHeight;
+        }
+
+        _zoomScale = clamped;
         if (_vm.SelectedArtwork is { } artwork)
         {
             UpdateHud(artwork);
             RebuildCanvas(artwork, resetScroll: false);
+            if (preserveCenter)
+            {
+                DispatcherQueue.TryEnqueue(() =>
+                {
+                    if (activeScroller.ExtentWidth > activeScroller.ViewportWidth || activeScroller.ExtentHeight > activeScroller.ViewportHeight)
+                    {
+                        double targetH = Math.Max(0, hRatio * activeScroller.ExtentWidth - activeScroller.ViewportWidth / 2.0);
+                        double targetV = Math.Max(0, vRatio * activeScroller.ExtentHeight - activeScroller.ViewportHeight / 2.0);
+                        activeScroller.ChangeView(targetH, targetV, null, disableAnimation: true);
+                    }
+                });
+            }
         }
     }
 
@@ -708,13 +747,33 @@ public sealed partial class ArtworkDetailView : UserControl
 
     private void Canvas_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
     {
-        var ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
-        if (!ctrl) return;
+        var props = e.GetCurrentPoint(CanvasHost).Properties;
+        int delta = props.MouseWheelDelta;
+        if (delta == 0) return;
 
-        var delta = e.GetCurrentPoint(CanvasHost).Properties.MouseWheelDelta;
-        if (delta != 0)
+        bool ctrl = e.KeyModifiers.HasFlag(VirtualKeyModifiers.Control) ||
+            InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control).HasFlag(CoreVirtualKeyStates.Down);
+
+        // Precision touchpad pinch-to-zoom arrives as Ctrl + vertical wheel with fine deltas
+        if (ctrl && !props.IsHorizontalMouseWheel)
         {
-            SetZoom(_zoomScale + (delta > 0 ? 0.15 : -0.15));
+            double nextScale = ViewerGestureHelper.ComputeWheelZoomScale(_zoomScale, delta);
+            SetZoom(nextScale, preserveCenter: true);
+            e.Handled = true;
+            return;
+        }
+
+        // Precision touchpad 2-finger horizontal swipe flips pages when fit at 100% in SinglePage mode
+        if (props.IsHorizontalMouseWheel &&
+            _layoutMode == ViewerLayoutMode.SinglePage &&
+            _zoomScale <= 1.02 &&
+            _vm?.SelectedArtwork is { Pages.Count: > 1 })
+        {
+            int step = _horizontalSwipe.Feed(delta, Environment.TickCount64);
+            if (step != 0)
+            {
+                JumpToPage(_currentPageIndex + step);
+            }
             e.Handled = true;
         }
     }

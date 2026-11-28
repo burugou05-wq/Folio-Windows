@@ -34,7 +34,7 @@ macOS 版（[burugou05-wq/Folio](https://github.com/burugou05-wq/Folio)）およ
 1. Releases から `Folio-vX.Y.Z-win-x64.zip`（または `win-arm64.zip`）をダウンロードします。
 2. 必要に応じて `SHA256SUMS.txt` でハッシュ値を検証します：
    ```powershell
-   Get-FileHash .\Folio-v1.0.2-win-x64.zip -Algorithm SHA256
+   Get-FileHash .\Folio-v1.0.3-win-x64.zip -Algorithm SHA256
    ```
 3. 任意のフォルダに展開し、`Folio.Windows.exe` を起動します。
 
@@ -51,9 +51,9 @@ pwsh -File scripts/build.ps1 -Platform x64 -Configuration Release -RunTests
 
 ### 配布パッケージ生成（x64 / ARM64）
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Version "1.0.2"
+powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Version "1.0.3"
 ```
-`dist/` ディレクトリに `Folio-v1.0.2-win-x64.zip`、`Folio-v1.0.2-win-arm64.zip`、および `SHA256SUMS.txt` が生成されます（Inno Setup 導入環境では `*-setup.exe` も生成されます）。
+`dist/` ディレクトリに `Folio-v1.0.3-win-x64.zip`、`Folio-v1.0.3-win-arm64.zip`、および `SHA256SUMS.txt` が生成されます（Inno Setup 導入環境では `*-setup.exe` も生成されます）。
 
 ## ドキュメント
 

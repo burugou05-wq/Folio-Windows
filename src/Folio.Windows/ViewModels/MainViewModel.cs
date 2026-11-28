@@ -255,6 +255,39 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         void Apply()
         {
+            if (DisplayedResults.Count == cards.Count)
+            {
+                bool allSameIds = true;
+                for (int i = 0; i < cards.Count; i++)
+                {
+                    if (DisplayedResults[i].Id != cards[i].Id)
+                    {
+                        allSameIds = false;
+                        break;
+                    }
+                }
+
+                if (allSameIds)
+                {
+                    bool anyChanged = false;
+                    for (int i = 0; i < cards.Count; i++)
+                    {
+                        if (!CardsVisuallyEqual(DisplayedResults[i], cards[i]))
+                        {
+                            DisplayedResults[i] = cards[i];
+                            anyChanged = true;
+                        }
+                    }
+
+                    if (anyChanged)
+                    {
+                        OnPropertyChanged(nameof(DisplayedResults));
+                        StoreUpdated?.Invoke();
+                    }
+                    return;
+                }
+            }
+
             DisplayedResults.Clear();
             foreach (var c in cards) DisplayedResults.Add(c);
             OnPropertyChanged(nameof(DisplayedResults));
@@ -264,6 +297,19 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (_dispatcher.HasThreadAccess) Apply();
         else _dispatcher.TryEnqueue(Apply);
     }
+
+    private static bool CardsVisuallyEqual(ArtworkCardItem a, ArtworkCardItem b) =>
+        a.Id == b.Id &&
+        string.Equals(a.CoverPath, b.CoverPath, StringComparison.Ordinal) &&
+        string.Equals(a.DisplayTitle, b.DisplayTitle, StringComparison.Ordinal) &&
+        string.Equals(a.Subtitle, b.Subtitle, StringComparison.Ordinal) &&
+        a.IsFavorite == b.IsFavorite &&
+        a.HasMultiplePages == b.HasMultiplePages &&
+        string.Equals(a.PageCountText, b.PageCountText, StringComparison.Ordinal) &&
+        string.Equals(a.MatchReasonText, b.MatchReasonText, StringComparison.Ordinal) &&
+        a.ShowMatchReason == b.ShowMatchReason &&
+        Math.Abs(a.CardWidth - b.CardWidth) < 0.1 &&
+        Math.Abs(a.ImageHeight - b.ImageHeight) < 0.1;
 
     private void RebuildCardDimensions()
     {

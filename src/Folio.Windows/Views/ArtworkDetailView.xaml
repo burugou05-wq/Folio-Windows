@@ -20,7 +20,6 @@
             DragOver="Canvas_DragOver"
             DragLeave="Canvas_DragLeave"
             Drop="Canvas_Drop"
-            PointerWheelChanged="Canvas_PointerWheelChanged"
             SizeChanged="CanvasHost_SizeChanged">
 
             <!-- Vertical Continuous Scroll Canvas -->
@@ -53,6 +52,8 @@
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Padding="52,48,52,86"
+                    ManipulationMode="System,Scale"
+                    ManipulationDelta="SinglePageStage_ManipulationDelta"
                     DoubleTapped="SinglePageStage_DoubleTapped">
                     <Border CornerRadius="4">
                         <controls:AsyncArtworkImage

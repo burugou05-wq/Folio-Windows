@@ -13,6 +13,12 @@ public sealed partial class GalleryGridView : UserControl
 {
     public MainViewModel ViewModel { get; private set; } = null!;
 
+    private ScrollViewer? _gridScrollViewer;
+    private readonly Dictionary<string, double> _savedOffsetsByContext = new(StringComparer.Ordinal);
+    private string _activeContextKey = string.Empty;
+    private bool _wasDetailShowing;
+    private double? _pendingRestoreOffset;
+
     public event Action? RequestImportFromFiles;
     public event Action? RequestImportFromX;
     public event Action<IReadOnlyList<string>>? FilesDropped;
@@ -22,18 +28,107 @@ public sealed partial class GalleryGridView : UserControl
     public GalleryGridView()
     {
         InitializeComponent();
+        ArtworksGrid.Loaded += ArtworksGrid_Loaded;
+        RegisterPropertyChangedCallback(VisibilityProperty, (_, _) =>
+        {
+            if (Visibility == Visibility.Visible && _pendingRestoreOffset is { } target)
+            {
+                TryRestoreScrollOffset(target);
+            }
+        });
     }
 
     public void Bind(MainViewModel viewModel)
     {
         ViewModel = viewModel;
+        _activeContextKey = BuildContextKey();
         ViewModel.StoreUpdated += RefreshViewStates;
         RefreshViewStates();
+    }
+
+    private string BuildContextKey() =>
+        $"{ViewModel.Store.SelectedFilter.Title}|{ViewModel.SearchText}|{ViewModel.SearchMode}|{ViewModel.SortOrder}|{ViewModel.Store.SimilarityAnchorId}";
+
+    private void ArtworksGrid_Loaded(object sender, RoutedEventArgs e)
+    {
+        AttachScrollViewer();
+        if (_pendingRestoreOffset is { } target)
+        {
+            TryRestoreScrollOffset(target);
+        }
+    }
+
+    private void AttachScrollViewer()
+    {
+        if (_gridScrollViewer is not null) return;
+        _gridScrollViewer = FindDescendantScrollViewer(ArtworksGrid);
+        if (_gridScrollViewer is not null)
+        {
+            _gridScrollViewer.ViewChanged += GridScrollViewer_ViewChanged;
+        }
+    }
+
+    private void GridScrollViewer_ViewChanged(object? sender, ScrollViewerViewChangedEventArgs e)
+    {
+        if (_gridScrollViewer is null || ViewModel is null || ViewModel.IsShowingDetail || Visibility != Visibility.Visible) return;
+        _savedOffsetsByContext[_activeContextKey] = _gridScrollViewer.VerticalOffset;
+    }
+
+    private void TryRestoreScrollOffset(double offset)
+    {
+        AttachScrollViewer();
+        if (_gridScrollViewer is null) return;
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            if (_gridScrollViewer is null || ViewModel.IsShowingDetail) return;
+            _gridScrollViewer.ChangeView(null, offset, null, disableAnimation: true);
+            _pendingRestoreOffset = null;
+        });
+    }
+
+    private static ScrollViewer? FindDescendantScrollViewer(DependencyObject root)
+    {
+        int count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(root);
+        for (int i = 0; i < count; i++)
+        {
+            var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(root, i);
+            if (child is ScrollViewer sv) return sv;
+            var found = FindDescendantScrollViewer(child);
+            if (found is not null) return found;
+        }
+        return null;
     }
 
     public void RefreshViewStates()
     {
         if (ViewModel is null) return;
+
+        bool isDetailNow = ViewModel.IsShowingDetail;
+        if (isDetailNow && !_wasDetailShowing && _gridScrollViewer is not null)
+        {
+            _savedOffsetsByContext[_activeContextKey] = _gridScrollViewer.VerticalOffset;
+        }
+
+        string nextKey = BuildContextKey();
+        if (!string.Equals(nextKey, _activeContextKey, StringComparison.Ordinal))
+        {
+            _activeContextKey = nextKey;
+            double restored = _savedOffsetsByContext.TryGetValue(nextKey, out var prev) ? prev : 0.0;
+            _pendingRestoreOffset = restored;
+            if (!isDetailNow)
+            {
+                TryRestoreScrollOffset(restored);
+            }
+        }
+        else if (!isDetailNow && _wasDetailShowing && _savedOffsetsByContext.TryGetValue(_activeContextKey, out var backOffset))
+        {
+            _pendingRestoreOffset = backOffset;
+            if (Visibility == Visibility.Visible)
+            {
+                TryRestoreScrollOffset(backOffset);
+            }
+        }
+        _wasDetailShowing = isDetailNow;
 
         var totalArtworks = ViewModel.Store.Artworks.Count;
         var displayedCount = ViewModel.DisplayedResults.Count;

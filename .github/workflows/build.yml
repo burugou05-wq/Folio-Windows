@@ -38,7 +38,7 @@ jobs:
           FOLIO_GOOGLE_CLIENT_ID: ${{ secrets.FOLIO_GOOGLE_CLIENT_ID }}
           FOLIO_GOOGLE_CLIENT_SECRET: ${{ secrets.FOLIO_GOOGLE_CLIENT_SECRET }}
         run: |
-          $ver = "1.0.2"
+          $ver = "1.0.3"
           if ($env:GITHUB_REF_NAME -match '^v(.+)$') { $ver = $Matches[1] }
           powershell -ExecutionPolicy Bypass -File scripts/package.ps1 -Version $ver -Architectures x64,arm64 -IncludeBundledOAuthFromEnv
           powershell -ExecutionPolicy Bypass -File scripts/package_msix.ps1 -Arch x64 -Version "$ver.0"
