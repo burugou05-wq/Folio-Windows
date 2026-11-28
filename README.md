@@ -1,5 +1,8 @@
 # Folio for Windows
 
+[![Folio (macOS)](https://img.shields.io/badge/macOS-Folio-24292F?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/burugou05-wq/Folio)
+[![Folio-Android](https://img.shields.io/badge/Android-Folio--Android-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://github.com/burugou05-wq/Folio-Android)
+
 Windows 11 向けのネイティブイラスト管理・鑑賞アプリです。C# / .NET 10 / WinUI 3（Windows App SDK 2.7）で実装しており、Mica 背景や Fluent Design を取り入れた静かで洗練された操作感を目指しています。
 
 macOS 版（[burugou05-wq/Folio](https://github.com/burugou05-wq/Folio)）および Android 版（[burugou05-wq/Folio-Android](https://github.com/burugou05-wq/Folio-Android)）と Google Drive 双方向同期仕様（Spec Version 1）で完全互換です。
