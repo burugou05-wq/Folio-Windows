@@ -1,5 +1,6 @@
 using Folio.Core.Models;
 using Folio.Windows.Controls;
+using Folio.Windows.Helpers;
 using Folio.Windows.ViewModels;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -15,6 +16,9 @@ public sealed partial class ImportArtworkDialog : ContentDialog
     private readonly List<string> _characters = [];
     private readonly List<string> _tags = [];
     private bool _importAsSingleArtwork = true;
+    private bool _suppressQueryEvents;
+    private bool _isArtistQueryActive;
+    private bool _isSeriesQueryActive;
 
     public ImportArtworkDialog(MainViewModel vm)
     {
@@ -60,36 +64,64 @@ public sealed partial class ImportArtworkDialog : ContentDialog
             TitleBox.Text = Path.GetFileNameWithoutExtension(_paths[0]);
         }
 
+        _suppressQueryEvents = true;
         ArtistBox.Text = _vm.Store.PendingImportArtist;
         SourceUrlBox.Text = _vm.Store.PendingImportSourceUrl;
         SourceLabelBox.Text = _vm.Store.PendingImportSourceLabel;
         NoteBox.Text = _vm.Store.PendingImportNote;
+        _suppressQueryEvents = false;
 
-        PopulateSuggestions();
+        RebuildArtistSuggestions();
+        RebuildSeriesSuggestions();
         RefreshPageStrip();
     }
 
-    private void PopulateSuggestions()
+    private void RebuildArtistSuggestions()
     {
-        var artists = _vm.Store.AllArtists.Take(8).ToList();
-        ArtistSuggestionsScroller.Visibility = artists.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var a in artists)
-        {
-            var btn = new Button { Content = a.Name, Padding = new Thickness(8, 2, 8, 2), FontSize = 11, MinHeight = 24 };
-            var name = a.Name;
-            btn.Click += (_, _) => ArtistBox.Text = name;
-            ArtistSuggestionsPanel.Children.Add(btn);
-        }
+        SuggestionButtonHelper.PopulateSingleValueButtons(
+            ArtistSuggestionsPanel,
+            _vm.Store.AllArtists.Select(a => a.Name),
+            query: _isArtistQueryActive ? ArtistBox.Text : null,
+            currentValue: ArtistBox.Text,
+            onSelect: name =>
+            {
+                _suppressQueryEvents = true;
+                ArtistBox.Text = name;
+                _suppressQueryEvents = false;
+                _isArtistQueryActive = false;
+                RebuildArtistSuggestions();
+            });
+    }
 
-        var series = _vm.Store.AllSeries.Take(8).ToList();
-        SeriesSuggestionsScroller.Visibility = series.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var s in series)
-        {
-            var btn = new Button { Content = s.Name, Padding = new Thickness(8, 2, 8, 2), FontSize = 11, MinHeight = 24 };
-            var name = s.Name;
-            btn.Click += (_, _) => SeriesBox.Text = name;
-            SeriesSuggestionsPanel.Children.Add(btn);
-        }
+    private void RebuildSeriesSuggestions()
+    {
+        SuggestionButtonHelper.PopulateSingleValueButtons(
+            SeriesSuggestionsPanel,
+            _vm.Store.AllSeries.Select(s => s.Name),
+            query: _isSeriesQueryActive ? SeriesBox.Text : null,
+            currentValue: SeriesBox.Text,
+            onSelect: name =>
+            {
+                _suppressQueryEvents = true;
+                SeriesBox.Text = name;
+                _suppressQueryEvents = false;
+                _isSeriesQueryActive = false;
+                RebuildSeriesSuggestions();
+            });
+    }
+
+    private void ArtistBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressQueryEvents) return;
+        _isArtistQueryActive = true;
+        RebuildArtistSuggestions();
+    }
+
+    private void SeriesBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressQueryEvents) return;
+        _isSeriesQueryActive = true;
+        RebuildSeriesSuggestions();
     }
 
     private void RefreshPageStrip()

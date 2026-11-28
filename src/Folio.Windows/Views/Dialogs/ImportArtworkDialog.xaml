@@ -41,10 +41,8 @@
 
             <StackPanel Spacing="6">
                 <TextBlock Text="作者" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBox x:Name="ArtistBox" PlaceholderText="作者名を入力" />
-                <ScrollViewer x:Name="ArtistSuggestionsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" Visibility="Collapsed">
-                    <StackPanel x:Name="ArtistSuggestionsPanel" Orientation="Horizontal" Spacing="6" />
-                </ScrollViewer>
+                <TextBox x:Name="ArtistBox" PlaceholderText="作者名を入力" TextChanged="ArtistBox_TextChanged" />
+                <toolkit:WrapPanel x:Name="ArtistSuggestionsPanel" HorizontalSpacing="6" VerticalSpacing="6" Visibility="Collapsed" />
             </StackPanel>
 
             <!-- Work Kind -->
@@ -59,10 +57,8 @@
             <!-- Source Series -->
             <StackPanel x:Name="SeriesPanel" Spacing="6" Visibility="Collapsed">
                 <TextBlock Text="元作品" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                <TextBox x:Name="SeriesBox" PlaceholderText="作品名・シリーズ名を入力" />
-                <ScrollViewer x:Name="SeriesSuggestionsScroller" HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled" Visibility="Collapsed">
-                    <StackPanel x:Name="SeriesSuggestionsPanel" Orientation="Horizontal" Spacing="6" />
-                </ScrollViewer>
+                <TextBox x:Name="SeriesBox" PlaceholderText="作品名・シリーズ名を入力" TextChanged="SeriesBox_TextChanged" />
+                <toolkit:WrapPanel x:Name="SeriesSuggestionsPanel" HorizontalSpacing="6" VerticalSpacing="6" Visibility="Collapsed" />
             </StackPanel>
 
             <!-- Characters & Tags -->

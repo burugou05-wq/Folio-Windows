@@ -35,16 +35,10 @@
                 Click="AddButton_Click" />
         </Grid>
 
-        <ScrollViewer
-            x:Name="SuggestionsScroller"
-            HorizontalScrollBarVisibility="Auto"
-            HorizontalScrollMode="Auto"
-            VerticalScrollMode="Disabled"
-            Visibility="Collapsed">
-            <StackPanel
-                x:Name="SuggestionsPanel"
-                Orientation="Horizontal"
-                Spacing="6" />
-        </ScrollViewer>
+        <controls:WrapPanel
+            x:Name="SuggestionsPanel"
+            HorizontalSpacing="6"
+            VerticalSpacing="6"
+            Visibility="Collapsed" />
     </StackPanel>
 </UserControl>

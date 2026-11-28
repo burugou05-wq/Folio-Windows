@@ -49,7 +49,8 @@ public sealed partial class XMediaDownloader
     private static HttpClient CreateHttpClient()
     {
         var client = new HttpClient { Timeout = TimeSpan.FromSeconds(25) };
-        client.DefaultRequestHeaders.UserAgent.ParseAdd("Folio-Windows/1.0.0");
+        var ver = typeof(XMediaDownloader).Assembly.GetName().Version?.ToString(3) ?? "1.0.1";
+        client.DefaultRequestHeaders.UserAgent.ParseAdd($"Folio-Windows/{ver}");
         return client;
     }
 

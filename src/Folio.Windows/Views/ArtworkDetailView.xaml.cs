@@ -23,6 +23,8 @@ public sealed partial class ArtworkDetailView : UserControl
     private double _zoomScale = 1.0;
     private bool _isInspectorVisible = true;
     private bool _suppressEditorEvents;
+    private bool _isArtistQueryActive;
+    private bool _isSeriesQueryActive;
 
     private readonly List<FrameworkElement> _verticalPageContainers = [];
 
@@ -123,6 +125,8 @@ public sealed partial class ArtworkDetailView : UserControl
             _boundArtworkId = artwork.Id;
             _currentPageIndex = 0;
             _zoomScale = 1.0;
+            _isArtistQueryActive = false;
+            _isSeriesQueryActive = false;
         }
         else if (_currentPageIndex >= artwork.Pages.Count)
         {
@@ -172,25 +176,10 @@ public sealed partial class ArtworkDetailView : UserControl
             SourceSeriesPanel.Visibility = artwork.WorkKind == WorkKind.Derivative ? Visibility.Visible : Visibility.Collapsed;
             FilterBySeriesLink.Visibility = string.IsNullOrWhiteSpace(artwork.SourceSeries) ? Visibility.Collapsed : Visibility.Visible;
 
-            SeriesSuggestionsPanel.Children.Clear();
-            foreach (var s in _vm.Store.AllSeries.Take(6))
-            {
-                if (s.Name == artwork.SourceSeries) continue;
-                var btn = new Button
-                {
-                    Content = s.Name,
-                    Padding = new Thickness(8, 2, 8, 2),
-                    FontSize = 11,
-                    MinHeight = 24
-                };
-                var captured = s.Name;
-                btn.Click += async (_, _) =>
-                {
-                    if (_vm.SelectedArtwork is { } cur)
-                        await _vm.Store.UpdateArtworkAsync(cur with { SourceSeries = captured });
-                };
-                SeriesSuggestionsPanel.Children.Add(btn);
-            }
+            if (ArtistBox.FocusState == FocusState.Unfocused) _isArtistQueryActive = false;
+            if (SeriesBox.FocusState == FocusState.Unfocused) _isSeriesQueryActive = false;
+            RebuildArtistSuggestions(artwork);
+            RebuildSeriesSuggestions(artwork);
 
             CharactersEditor.SetData(artwork.Characters, _vm.Store.AllCharacters.Select(c => c.Name).ToList());
             TagsEditor.SetData(artwork.Tags, _vm.Store.AllTags.Select(t => t.Name).ToList());
@@ -706,16 +695,78 @@ public sealed partial class ArtworkDetailView : UserControl
         if (art.Title != TitleBox.Text) await _vm.Store.UpdateArtworkAsync(art with { Title = TitleBox.Text });
     }
 
+    private void RebuildArtistSuggestions(Artwork artwork)
+    {
+        SuggestionButtonHelper.PopulateSingleValueButtons(
+            ArtistSuggestionsPanel,
+            _vm.Store.AllArtists.Select(a => a.Name),
+            query: _isArtistQueryActive ? ArtistBox.Text : null,
+            currentValue: artwork.Artist,
+            onSelect: async captured =>
+            {
+                _isArtistQueryActive = false;
+                if (_vm.SelectedArtwork is { } cur)
+                {
+                    _suppressEditorEvents = true;
+                    ArtistBox.Text = captured;
+                    _suppressEditorEvents = false;
+                    await _vm.Store.UpdateArtworkAsync(cur with { Artist = captured });
+                }
+            });
+    }
+
+    private void RebuildSeriesSuggestions(Artwork artwork)
+    {
+        SuggestionButtonHelper.PopulateSingleValueButtons(
+            SeriesSuggestionsPanel,
+            _vm.Store.AllSeries.Select(s => s.Name),
+            query: _isSeriesQueryActive ? SeriesBox.Text : null,
+            currentValue: artwork.SourceSeries,
+            onSelect: async captured =>
+            {
+                _isSeriesQueryActive = false;
+                if (_vm.SelectedArtwork is { } cur)
+                {
+                    _suppressEditorEvents = true;
+                    SeriesBox.Text = captured;
+                    _suppressEditorEvents = false;
+                    await _vm.Store.UpdateArtworkAsync(cur with { SourceSeries = captured });
+                }
+            });
+    }
+
+    private void ArtistBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressEditorEvents || _vm?.SelectedArtwork is not { } art) return;
+        _isArtistQueryActive = true;
+        RebuildArtistSuggestions(art);
+    }
+
     private async void ArtistBox_LostFocus(object sender, RoutedEventArgs e)
     {
+        _isArtistQueryActive = false;
         if (_suppressEditorEvents || _vm.SelectedArtwork is not { } art) return;
-        if (art.Artist != ArtistBox.Text) await _vm.Store.UpdateArtworkAsync(art with { Artist = ArtistBox.Text });
+        if (art.Artist != ArtistBox.Text)
+            await _vm.Store.UpdateArtworkAsync(art with { Artist = ArtistBox.Text });
+        else
+            RebuildArtistSuggestions(art);
+    }
+
+    private void SeriesBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        if (_suppressEditorEvents || _vm?.SelectedArtwork is not { } art) return;
+        _isSeriesQueryActive = true;
+        RebuildSeriesSuggestions(art);
     }
 
     private async void SeriesBox_LostFocus(object sender, RoutedEventArgs e)
     {
+        _isSeriesQueryActive = false;
         if (_suppressEditorEvents || _vm.SelectedArtwork is not { } art) return;
-        if (art.SourceSeries != SeriesBox.Text) await _vm.Store.UpdateArtworkAsync(art with { SourceSeries = SeriesBox.Text });
+        if (art.SourceSeries != SeriesBox.Text)
+            await _vm.Store.UpdateArtworkAsync(art with { SourceSeries = SeriesBox.Text });
+        else
+            RebuildSeriesSuggestions(art);
     }
 
     private async void NoteBox_LostFocus(object sender, RoutedEventArgs e)

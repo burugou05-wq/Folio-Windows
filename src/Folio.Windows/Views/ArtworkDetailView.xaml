@@ -311,7 +311,13 @@
                             <TextBox
                                 x:Name="ArtistBox"
                                 PlaceholderText="作者名"
+                                TextChanged="ArtistBox_TextChanged"
                                 LostFocus="ArtistBox_LostFocus" />
+                            <toolkit:WrapPanel
+                                x:Name="ArtistSuggestionsPanel"
+                                HorizontalSpacing="6"
+                                VerticalSpacing="6"
+                                Visibility="Collapsed" />
                         </StackPanel>
 
                         <StackPanel Spacing="6">
@@ -340,10 +346,13 @@
                             <TextBox
                                 x:Name="SeriesBox"
                                 PlaceholderText="元の作品・シリーズ名"
+                                TextChanged="SeriesBox_TextChanged"
                                 LostFocus="SeriesBox_LostFocus" />
-                            <ScrollViewer HorizontalScrollBarVisibility="Auto" HorizontalScrollMode="Auto" VerticalScrollMode="Disabled">
-                                <StackPanel x:Name="SeriesSuggestionsPanel" Orientation="Horizontal" Spacing="6" />
-                            </ScrollViewer>
+                            <toolkit:WrapPanel
+                                x:Name="SeriesSuggestionsPanel"
+                                HorizontalSpacing="6"
+                                VerticalSpacing="6"
+                                Visibility="Collapsed" />
                         </StackPanel>
                     </StackPanel>
 

@@ -1,3 +1,4 @@
+using Folio.Core.Helpers;
 using Folio.Windows.Helpers;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -128,9 +129,9 @@ public sealed partial class ChipTokenEditor : UserControl
     private void RebuildSuggestions()
     {
         SuggestionsPanel.Children.Clear();
-        var itemSet = _items.ToHashSet(StringComparer.Ordinal);
-        var available = _suggestions.Where(s => !itemSet.Contains(s)).Take(8).ToList();
-        SuggestionsScroller.Visibility = available.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var query = SuggestionHelper.ExtractActiveQuery(InputBox.Text);
+        var available = SuggestionHelper.FilterSuggestions(_suggestions, query, _items, maxCount: 8);
+        SuggestionsPanel.Visibility = available.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         foreach (var s in available)
         {
@@ -142,7 +143,11 @@ public sealed partial class ChipTokenEditor : UserControl
                 MinHeight = 24
             };
             var captured = s;
-            btn.Click += (_, _) => ItemAdded?.Invoke(captured);
+            btn.Click += (_, _) =>
+            {
+                InputBox.Text = SuggestionHelper.StripActiveQuery(InputBox.Text);
+                ItemAdded?.Invoke(captured);
+            };
             SuggestionsPanel.Children.Add(btn);
         }
     }
@@ -150,6 +155,7 @@ public sealed partial class ChipTokenEditor : UserControl
     private void InputBox_TextChanged(object sender, TextChangedEventArgs e)
     {
         AddButton.IsEnabled = !string.IsNullOrWhiteSpace(InputBox.Text);
+        RebuildSuggestions();
     }
 
     private void InputBox_KeyDown(object sender, KeyRoutedEventArgs e)
