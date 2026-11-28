@@ -21,7 +21,14 @@ $makeAppx = Get-ChildItem "$env:USERPROFILE\.nuget\packages\microsoft.windows.sd
     Select-Object -First 1 -ExpandProperty FullName
 
 if (-not $makeAppx) {
-    throw "makeappx.exe not found in NuGet cache."
+    $makeAppx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin" -Recurse -Filter makeappx.exe -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -match "\\x64\\makeappx\.exe$" } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1 -ExpandProperty FullName
+}
+
+if (-not $makeAppx) {
+    throw "makeappx.exe not found in NuGet cache or Windows Kits."
 }
 
 if (Test-Path $StagingDir) { Remove-Item $StagingDir -Recurse -Force }

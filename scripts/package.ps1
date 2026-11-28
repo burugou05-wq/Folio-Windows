@@ -9,11 +9,14 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 $DistRoot = Join-Path $RepoRoot "dist"
 New-Item -ItemType Directory -Force -Path $DistRoot | Out-Null
 
+# Support both PowerShell array syntax and comma-separated -File argument (e.g. "x64,arm64")
+$ArchList = @($Architectures | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 $Checksums = @()
 
 Push-Location $RepoRoot
 try {
-    foreach ($arch in $Architectures) {
+    foreach ($arch in $ArchList) {
         $rid = "win-$arch"
         $platform = if ($arch -eq "arm64") { "ARM64" } else { "x64" }
         $publishDir = Join-Path $DistRoot "Folio-$rid"
@@ -50,10 +53,17 @@ try {
     }
 
     # Build Inno Setup installer if iscc.exe is installed
-    $iscc = Get-Command iscc -ErrorAction SilentlyContinue
-    if ($iscc) {
-        Write-Host "Building Inno Setup x64 installer..."
-        & $iscc.Source "/DMyAppVersion=$Version" (Join-Path $PSScriptRoot "installer.iss")
+    $isccCmd = Get-Command iscc -ErrorAction SilentlyContinue
+    $isccPath = if ($isccCmd) { $isccCmd.Source } else {
+        @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+        ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+    }
+    if ($isccPath) {
+        Write-Host "Building Inno Setup x64 installer ($isccPath)..."
+        & $isccPath "/DMyAppVersion=$Version" (Join-Path $PSScriptRoot "installer.iss")
+        if ($LASTEXITCODE -ne 0) { throw "Inno Setup build failed." }
         $setupName = "Folio-v$Version-win-x64-setup.exe"
         $setupPath = Join-Path $DistRoot $setupName
         if (Test-Path $setupPath) {
