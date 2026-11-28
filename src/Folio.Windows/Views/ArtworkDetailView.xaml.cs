@@ -26,6 +26,7 @@ public sealed partial class ArtworkDetailView : UserControl
     private bool _suppressEditorEvents;
     private bool _isArtistQueryActive;
     private bool _isSeriesQueryActive;
+    private bool _isPanArmed;
     private bool _isPanning;
     private global::Windows.Foundation.Point _panStartPoint;
     private double _panStartHOffset;
@@ -629,24 +630,34 @@ public sealed partial class ArtworkDetailView : UserControl
         if (_zoomScale <= 1.02) return;
         var ptr = e.GetCurrentPoint(SinglePageScrollViewer);
         if (!ptr.Properties.IsLeftButtonPressed) return;
-        _isPanning = true;
+        _isPanArmed = true;
+        _isPanning = false;
         _panStartPoint = ptr.Position;
         _panStartHOffset = SinglePageScrollViewer.HorizontalOffset;
         _panStartVOffset = SinglePageScrollViewer.VerticalOffset;
-        SinglePageScrollViewer.CapturePointer(e.Pointer);
     }
 
     private void SinglePageScrollViewer_PointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        if (!_isPanning) return;
+        if (!_isPanArmed && !_isPanning) return;
         var pos = e.GetCurrentPoint(SinglePageScrollViewer).Position;
         double dx = pos.X - _panStartPoint.X;
         double dy = pos.Y - _panStartPoint.Y;
-        SinglePageScrollViewer.ChangeView(_panStartHOffset - dx, _panStartVOffset - dy, null, disableAnimation: true);
+        if (_isPanArmed && (Math.Abs(dx) > 4 || Math.Abs(dy) > 4))
+        {
+            _isPanArmed = false;
+            _isPanning = true;
+            SinglePageScrollViewer.CapturePointer(e.Pointer);
+        }
+        if (_isPanning)
+        {
+            SinglePageScrollViewer.ChangeView(_panStartHOffset - dx, _panStartVOffset - dy, null, disableAnimation: true);
+        }
     }
 
     private void SinglePageScrollViewer_PointerReleased(object sender, PointerRoutedEventArgs e)
     {
+        _isPanArmed = false;
         if (!_isPanning) return;
         _isPanning = false;
         try { SinglePageScrollViewer.ReleasePointerCapture(e.Pointer); } catch { }
@@ -656,12 +667,14 @@ public sealed partial class ArtworkDetailView : UserControl
     {
         if (_vm.SelectedArtwork is not { } artwork || artwork.Pages.Count == 0) return;
         _currentPageIndex = Math.Clamp(index, 0, artwork.Pages.Count - 1);
+        _horizontalSwipe.Reset();
         UpdateHud(artwork);
         RebuildPagesList(artwork);
 
         if (_layoutMode == ViewerLayoutMode.SinglePage)
         {
             RenderSinglePage(artwork);
+            SinglePageScrollViewer.ChangeView(0, 0, null, disableAnimation: true);
         }
         else if (_currentPageIndex < _verticalPageContainers.Count)
         {

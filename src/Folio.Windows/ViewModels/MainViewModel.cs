@@ -100,6 +100,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
     public event Action? StoreUpdated;
     public event Action<string>? ErrorOccurred;
+    public event Action? RequestGracefulShutdown;
 
     public MainViewModel(string? dataDirectoryOverride = null)
     {
@@ -389,7 +390,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
             {
                 // Standard installer (Inno Setup / NSIS): launch with Windows shell so SmartScreen & UAC operate natively
                 Process.Start(new ProcessStartInfo(downloadedPath) { UseShellExecute = true });
-                App.Current.Exit();
+                RequestGracefulShutdown?.Invoke();
                 return;
             }
 
@@ -402,7 +403,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
                     var stageExtractDir = Path.Combine(Path.GetTempPath(), $"FolioExtract-{Guid.NewGuid():N}");
                     ZipFile.ExtractToDirectory(downloadedPath, stageExtractDir, overwriteFiles: true);
                     LaunchSelfReplaceAndRestart(stageExtractDir, appDir, Path.GetFileName(currentExe), Environment.ProcessId);
-                    App.Current.Exit();
+                    RequestGracefulShutdown?.Invoke();
                     return;
                 }
                 Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{downloadedPath}\"") { UseShellExecute = true });

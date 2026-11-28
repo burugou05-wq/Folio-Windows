@@ -706,7 +706,8 @@ public sealed class LibraryStore
         }
         catch (Exception ex)
         {
-            SyncStatus = SyncStatus.Error(ex.Message);
+            var friendly = Helpers.ErrorMessageFormatter.FormatSyncError(ex);
+            SyncStatus = SyncStatus.Error(friendly);
             NotifyChanged();
         }
     }
@@ -825,10 +826,11 @@ public sealed class LibraryStore
         }
         catch (Exception ex)
         {
-            SyncStatus = SyncStatus.Error(ex.Message);
+            var friendly = Helpers.ErrorMessageFormatter.FormatSyncError(ex);
+            SyncStatus = SyncStatus.Error(friendly);
             if (userInitiated)
             {
-                LastErrorMessage = $"Google Drive 同期エラー: {ex.Message}";
+                LastErrorMessage = $"Google Drive 同期エラー: {friendly}";
             }
             NotifyChanged();
         }

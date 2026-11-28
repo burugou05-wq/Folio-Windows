@@ -274,7 +274,14 @@ public sealed class GoogleAuthService : IGoogleAuthService
             var err = JsonSerializer.Deserialize<OAuthErrorResponse>(body);
             if (err is not null && !string.IsNullOrEmpty(err.Error))
             {
-                throw new GoogleAuthException($"トークンの取得・更新に失敗しました: {err.Error}: {err.ErrorDescription ?? err.Error}");
+                var detail = err.Error.ToLowerInvariant() switch
+                {
+                    "invalid_grant" => "認証トークンの有効期限が切れているか、取り消されています。再サインインしてください",
+                    "access_denied" => "アクセスが拒否されました",
+                    "invalid_client" or "unauthorized_client" => "OAuth クライアント設定が無効です",
+                    _ => $"{err.Error}: {err.ErrorDescription ?? err.Error}"
+                };
+                throw new GoogleAuthException($"トークンの取得・更新に失敗しました: {detail}");
             }
             throw new GoogleAuthException($"トークンの取得・更新に失敗しました: HTTP {(int)resp.StatusCode}");
         }

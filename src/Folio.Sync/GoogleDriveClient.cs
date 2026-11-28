@@ -309,7 +309,16 @@ public sealed class GoogleDriveClient : IGoogleDriveTransport
             }
             catch { }
             msg ??= Encoding.UTF8.GetString(respBytes);
-            throw new GoogleDriveException($"Google Drive API エラー (HTTP {(int)resp.StatusCode}): {msg}", (int)resp.StatusCode);
+            var lower = msg.ToLowerInvariant();
+            if (lower.Contains("storagequotaexceeded", StringComparison.Ordinal))
+            {
+                throw new GoogleDriveException("Google ドライブの空き容量が不足しています。", (int)resp.StatusCode);
+            }
+            if ((int)resp.StatusCode == 429 || lower.Contains("ratelimitexceeded", StringComparison.Ordinal))
+            {
+                throw new GoogleDriveException("Google Drive へのアクセスが集中しています。少し待ってから再試行してください。", (int)resp.StatusCode);
+            }
+            throw new GoogleDriveException($"Google Drive との通信エラー (HTTP {(int)resp.StatusCode}): {msg}", (int)resp.StatusCode);
         }
 
         return respBytes;

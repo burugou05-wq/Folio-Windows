@@ -36,6 +36,11 @@ public static class ViewerGestureHelper
         private long _lastEventMs = -10_000;
         private long _lastFlipMs = -10_000;
 
+        public void Reset()
+        {
+            _accumulated = 0;
+        }
+
         /// <summary>
         /// Feeds a horizontal wheel delta and returns +1 (next page), -1 (previous page), or 0.
         /// </summary>

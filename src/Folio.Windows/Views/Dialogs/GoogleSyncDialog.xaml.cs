@@ -125,7 +125,7 @@ public sealed partial class GoogleSyncDialog : ContentDialog
         var enteredId = ClientIdBox.Text.Trim();
         var enteredSecret = ClientSecretBox.Password.Trim();
 
-        if (string.IsNullOrEmpty(enteredId) && string.IsNullOrEmpty(enteredSecret) && defaults.IsConfigured)
+        if (string.IsNullOrEmpty(enteredId) && defaults.IsConfigured)
         {
             await _vm.AuthService.UpdateConfigAsync(_vm.AuthService.Config with
             {

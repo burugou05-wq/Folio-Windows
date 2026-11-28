@@ -25,6 +25,9 @@ public sealed partial class MainWindow : Window
     private readonly bool _openFirstOnLoad;
     private AppWindow? _appWindow;
     private bool _isSuppressingUiEvents;
+    private bool _isClosed;
+    private readonly SemaphoreSlim _dialogGate = new(1, 1);
+    private ContentDialog? _activeDialog;
 
     public MainWindow(string? dataDirectoryOverride = null, bool openFirstOnLoad = false)
     {
@@ -69,11 +72,31 @@ public sealed partial class MainWindow : Window
         _vm.StoreUpdated += OnStoreUpdated;
         _vm.PropertyChanged += OnVmPropertyChanged;
         _vm.ErrorOccurred += async msg => await ShowErrorDialogAsync(msg);
+        _vm.RequestGracefulShutdown += GracefulShutdownForUpdate;
         _vm.Store.SyncSettingsRequested += async () => await ShowGoogleSyncDialogAsync();
         _vm.Store.ImportQueuedFromXLink += async () => await ShowImportDialogFromQueuedXAsync();
 
-        Closed += (_, _) => _vm.Dispose();
+        Closed += (_, _) =>
+        {
+            _isClosed = true;
+            try { _activeDialog?.Hide(); } catch { }
+            _vm.Dispose();
+        };
         _ = InitializeAsync();
+    }
+
+    private void GracefulShutdownForUpdate()
+    {
+        DispatcherQueue.TryEnqueue(() =>
+        {
+            _isClosed = true;
+            try { _activeDialog?.Hide(); } catch { }
+            DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+            {
+                try { Close(); } catch { }
+                App.Current.Exit();
+            });
+        });
     }
 
     private void ConfigureAppWindow()
@@ -467,24 +490,47 @@ public sealed partial class MainWindow : Window
         await _vm.Store.AppendPagesAsync(paths, artworkId);
     }
 
+    private async Task<ContentDialogResult> ShowContentDialogSafelyAsync(ContentDialog dialog)
+    {
+        if (_isClosed || WindowRoot.XamlRoot is null) return ContentDialogResult.None;
+        await _dialogGate.WaitAsync();
+        try
+        {
+            if (_isClosed || WindowRoot.XamlRoot is null) return ContentDialogResult.None;
+            dialog.XamlRoot = WindowRoot.XamlRoot;
+            _activeDialog = dialog;
+            return await dialog.ShowAsync();
+        }
+        catch (Exception)
+        {
+            return ContentDialogResult.None;
+        }
+        finally
+        {
+            if (ReferenceEquals(_activeDialog, dialog))
+            {
+                _activeDialog = null;
+            }
+            _dialogGate.Release();
+        }
+    }
+
     private async Task ShowImportDialogForPathsAsync(IReadOnlyList<string> paths)
     {
         if (paths.Count == 0) return;
         _vm.Store.SetPendingImportPaths(paths);
-        var dlg = new ImportArtworkDialog(_vm) { XamlRoot = WindowRoot.XamlRoot };
-        await dlg.ShowAsync();
+        await ShowContentDialogSafelyAsync(new ImportArtworkDialog(_vm));
     }
 
     private async Task ShowImportDialogFromQueuedXAsync()
     {
-        var dlg = new ImportArtworkDialog(_vm) { XamlRoot = WindowRoot.XamlRoot };
-        await dlg.ShowAsync();
+        await ShowContentDialogSafelyAsync(new ImportArtworkDialog(_vm));
     }
 
     private async Task ShowXLinkDialogAsync()
     {
-        var dlg = new XLinkImportDialog(_vm) { XamlRoot = WindowRoot.XamlRoot };
-        await dlg.ShowAsync();
+        var dlg = new XLinkImportDialog(_vm);
+        await ShowContentDialogSafelyAsync(dlg);
         if (dlg.DidQueueForEditor)
         {
             _vm.Store.ConsumeQueuedImportFromXLink();
@@ -493,14 +539,12 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowGoogleSyncDialogAsync()
     {
-        var dlg = new GoogleSyncDialog(_vm) { XamlRoot = WindowRoot.XamlRoot };
-        await dlg.ShowAsync();
+        await ShowContentDialogSafelyAsync(new GoogleSyncDialog(_vm));
     }
 
     private async Task ShowUpdateDialogAsync()
     {
-        var dlg = new UpdateDialog(_vm) { XamlRoot = WindowRoot.XamlRoot };
-        await dlg.ShowAsync();
+        await ShowContentDialogSafelyAsync(new UpdateDialog(_vm));
     }
 
     private async Task ConfirmAndDeleteArtworkAsync(Artwork artwork)
@@ -511,10 +555,9 @@ public sealed partial class MainWindow : Window
             Content = "ライブラリ内のコピー画像とメタデータが削除されます。",
             PrimaryButtonText = "削除",
             CloseButtonText = "キャンセル",
-            DefaultButton = ContentDialogButton.Close,
-            XamlRoot = WindowRoot.XamlRoot
+            DefaultButton = ContentDialogButton.Close
         };
-        if (await dlg.ShowAsync() == ContentDialogResult.Primary)
+        if (await ShowContentDialogSafelyAsync(dlg) == ContentDialogResult.Primary)
         {
             if (_vm.IsFullScreen) ToggleFullScreen();
             await _vm.Store.DeleteArtworkAsync(artwork.Id);
@@ -533,10 +576,9 @@ public sealed partial class MainWindow : Window
                     ? $"モデルは導入済みで整合性（SHA-256）も正常です。\nモデル: {Folio.AI.ClipModelManager.ModelId}\nライセンス: {Folio.AI.ClipModelManager.LicenseSummary}"
                     : "モデルファイルの検証に失敗しました。再ダウンロードを行いますか？",
                 PrimaryButtonText = valid ? "インデックスを再構築" : "再ダウンロード",
-                CloseButtonText = "閉じる",
-                XamlRoot = WindowRoot.XamlRoot
+                CloseButtonText = "閉じる"
             };
-            if (await infoDlg.ShowAsync() == ContentDialogResult.Primary)
+            if (await ShowContentDialogSafelyAsync(infoDlg) == ContentDialogResult.Primary)
             {
                 _vm.Store.ReindexAllArtworks();
             }
@@ -558,8 +600,7 @@ public sealed partial class MainWindow : Window
         {
             Title = "AI検索モデルのダウンロード",
             Content = panel,
-            CloseButtonText = "キャンセル",
-            XamlRoot = WindowRoot.XamlRoot
+            CloseButtonText = "キャンセル"
         };
         dlg.CloseButtonClick += (_, _) => cts.Cancel();
 
@@ -576,17 +617,17 @@ public sealed partial class MainWindow : Window
             await _vm.VisualAnalyzer.ModelManager.EnsureModelsDownloadedAsync(progress, null, cts.Token);
         });
 
-        var showTask = dlg.ShowAsync().AsTask();
+        var showTask = ShowContentDialogSafelyAsync(dlg);
         try
         {
             await downloadTask;
-            dlg.Hide();
+            try { dlg.Hide(); } catch { }
             _vm.Store.ReindexAllArtworks();
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            dlg.Hide();
+            try { dlg.Hide(); } catch { }
             await ShowErrorDialogAsync($"AIモデルの取得に失敗しました: {ex.Message}");
         }
         await showTask;
@@ -598,9 +639,8 @@ public sealed partial class MainWindow : Window
         {
             Title = "エラー",
             Content = message,
-            CloseButtonText = "OK",
-            XamlRoot = WindowRoot.XamlRoot
+            CloseButtonText = "OK"
         };
-        await dlg.ShowAsync();
+        await ShowContentDialogSafelyAsync(dlg);
     }
 }
