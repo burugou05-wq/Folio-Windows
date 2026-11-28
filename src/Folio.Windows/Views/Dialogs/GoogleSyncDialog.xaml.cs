@@ -19,8 +19,12 @@ public sealed partial class GoogleSyncDialog : ContentDialog
         _vm = vm;
 
         _suppressEvents = true;
-        ClientIdBox.Text = vm.AuthService.Config.ClientId;
-        ClientSecretBox.Password = vm.AuthService.Config.ClientSecret;
+        var defaults = LibraryStorage.BundledDefaultSyncConfig();
+        bool usingBundled = defaults.IsConfigured &&
+            _vm.AuthService.Config.ClientId == defaults.ClientId &&
+            _vm.AuthService.Config.ClientSecret == defaults.ClientSecret;
+        ClientIdBox.Text = usingBundled ? string.Empty : vm.AuthService.Config.ClientId;
+        ClientSecretBox.Password = usingBundled ? string.Empty : vm.AuthService.Config.ClientSecret;
         AutoSyncToggle.IsOn = vm.AuthService.Config.AutoSyncEnabled;
         OAuthExpander.IsExpanded = !vm.AuthService.Config.IsConfigured;
         _suppressEvents = false;
@@ -44,7 +48,7 @@ public sealed partial class GoogleSyncDialog : ContentDialog
             AccountEmailText.Text = _vm.AuthService.SignedInEmail ?? "サインイン済み";
         }
 
-        SignInBtn.IsEnabled = !syncing && !string.IsNullOrWhiteSpace(ClientIdBox.Text);
+        SignInBtn.IsEnabled = !syncing && (_vm.AuthService.Config.IsConfigured || !string.IsNullOrWhiteSpace(ClientIdBox.Text));
         SignOutBtn.IsEnabled = !syncing;
         SwitchAccountBtn.IsEnabled = !syncing;
         IsPrimaryButtonEnabled = signedIn && !syncing;
@@ -100,20 +104,46 @@ public sealed partial class GoogleSyncDialog : ContentDialog
         }
 
         var defaults = LibraryStorage.BundledDefaultSyncConfig();
-        RestoreDefaultOAuthBtn.Visibility = defaults.IsConfigured &&
-            (ClientIdBox.Text.Trim() != defaults.ClientId || ClientSecretBox.Password.Trim() != defaults.ClientSecret)
+        bool usingBundled = defaults.IsConfigured &&
+            _vm.AuthService.Config.ClientId == defaults.ClientId &&
+            _vm.AuthService.Config.ClientSecret == defaults.ClientSecret;
+
+        OAuthInfoText.Text = usingBundled
+            ? "現在、組み込み済みの公式クライアント設定を使用中です（画面上には非表示）。独自の Google Cloud プロジェクトで上書きする場合のみ入力してください。"
+            : "独自の Google Cloud プロジェクトのデスクトップアプリ用 OAuth Client ID（PKCE + ループバックリダイレクト）を使用する場合は以下に入力してください。";
+        ClientIdBox.PlaceholderText = defaults.IsConfigured ? "組み込み済み（変更時のみ入力）" : "xxxx.apps.googleusercontent.com";
+        ClientSecretBox.PlaceholderText = defaults.IsConfigured ? "組み込み済み（変更時のみ入力）" : "GOCSPX-...";
+
+        RestoreDefaultOAuthBtn.Visibility = defaults.IsConfigured && !usingBundled
             ? Visibility.Visible
             : Visibility.Collapsed;
     }
 
     private async Task ApplyOAuthConfigAsync()
     {
-        var updated = _vm.AuthService.Config with
+        var defaults = LibraryStorage.BundledDefaultSyncConfig();
+        var enteredId = ClientIdBox.Text.Trim();
+        var enteredSecret = ClientSecretBox.Password.Trim();
+
+        if (string.IsNullOrEmpty(enteredId) && string.IsNullOrEmpty(enteredSecret) && defaults.IsConfigured)
         {
-            ClientId = ClientIdBox.Text.Trim(),
-            ClientSecret = ClientSecretBox.Password.Trim()
-        };
-        await _vm.AuthService.UpdateConfigAsync(updated);
+            await _vm.AuthService.UpdateConfigAsync(_vm.AuthService.Config with
+            {
+                ClientId = defaults.ClientId,
+                ClientSecret = defaults.ClientSecret
+            });
+            return;
+        }
+
+        if (!string.IsNullOrEmpty(enteredId))
+        {
+            var updated = _vm.AuthService.Config with
+            {
+                ClientId = enteredId,
+                ClientSecret = enteredSecret
+            };
+            await _vm.AuthService.UpdateConfigAsync(updated);
+        }
     }
 
     private void ClientIdBox_TextChanged(object sender, TextChangedEventArgs e) => RefreshUi();
@@ -126,9 +156,15 @@ public sealed partial class GoogleSyncDialog : ContentDialog
     private async void RestoreDefaultOAuth_Click(object sender, RoutedEventArgs e)
     {
         var defaults = LibraryStorage.BundledDefaultSyncConfig();
-        ClientIdBox.Text = defaults.ClientId;
-        ClientSecretBox.Password = defaults.ClientSecret;
-        await ApplyOAuthConfigAsync();
+        _suppressEvents = true;
+        ClientIdBox.Text = string.Empty;
+        ClientSecretBox.Password = string.Empty;
+        _suppressEvents = false;
+        await _vm.AuthService.UpdateConfigAsync(_vm.AuthService.Config with
+        {
+            ClientId = defaults.ClientId,
+            ClientSecret = defaults.ClientSecret
+        });
         RefreshUi();
     }
 

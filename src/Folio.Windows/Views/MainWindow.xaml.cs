@@ -298,7 +298,12 @@ public sealed partial class MainWindow : Window
             }
             else if (!ctrl && !alt && (e.Key == VirtualKey.Left || e.Key == VirtualKey.Right))
             {
-                DetailView.HandleKeyAccelerator(e.Key);
+                var focused = Microsoft.UI.Xaml.Input.FocusManager.GetFocusedElement(WindowRoot.XamlRoot);
+                if (focused is not TextBox && focused is not PasswordBox)
+                {
+                    DetailView.HandleKeyAccelerator(e.Key);
+                    e.Handled = true;
+                }
             }
         }
     }

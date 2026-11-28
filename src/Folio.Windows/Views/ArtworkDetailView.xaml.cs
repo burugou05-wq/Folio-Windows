@@ -18,13 +18,17 @@ public sealed partial class ArtworkDetailView : UserControl
 {
     private MainViewModel _vm = null!;
     private Guid _boundArtworkId;
-    private ViewerLayoutMode _layoutMode = ViewerLayoutMode.VerticalScroll;
+    private ViewerLayoutMode _layoutMode = ViewerLayoutMode.SinglePage;
     private int _currentPageIndex;
     private double _zoomScale = 1.0;
     private bool _isInspectorVisible = true;
     private bool _suppressEditorEvents;
     private bool _isArtistQueryActive;
     private bool _isSeriesQueryActive;
+    private bool _isPanning;
+    private global::Windows.Foundation.Point _panStartPoint;
+    private double _panStartHOffset;
+    private double _panStartVOffset;
 
     private readonly List<FrameworkElement> _verticalPageContainers = [];
 
@@ -37,7 +41,7 @@ public sealed partial class ArtworkDetailView : UserControl
     {
         InitializeComponent();
 
-        LayoutSegmented.SelectedIndex = 0;
+        LayoutSegmented.SelectedIndex = 1;
 
         CharactersEditor.ItemAdded += async name =>
         {
@@ -100,13 +104,13 @@ public sealed partial class ArtworkDetailView : UserControl
 
         if (isFullScreen)
         {
-            CanvasHost.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 20, 20, 20));
+            CanvasHost.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 12, 12, 14));
             InspectorPane.Visibility = Visibility.Collapsed;
             InspectorColumn.Width = new GridLength(0);
         }
         else
         {
-            CanvasHost.Background = null;
+            CanvasHost.Background = new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 16, 16, 20));
             UpdateInspectorVisibility();
         }
     }
@@ -529,8 +533,8 @@ public sealed partial class ArtworkDetailView : UserControl
         int idx = Math.Clamp(_currentPageIndex, 0, artwork.Pages.Count - 1);
         var page = artwork.Pages[idx];
 
-        double maxW = Math.Max(240, CanvasHost.ActualWidth - 56) * _zoomScale;
-        double maxH = Math.Max(240, CanvasHost.ActualHeight - 110) * _zoomScale;
+        double maxW = Math.Max(240, CanvasHost.ActualWidth - 112) * _zoomScale;
+        double maxH = Math.Max(240, CanvasHost.ActualHeight - 140) * _zoomScale;
 
         double w = maxW;
         double h = maxH;
@@ -548,11 +552,89 @@ public sealed partial class ArtworkDetailView : UserControl
 
     private void UpdateHud(Artwork artwork)
     {
-        PageNavGroup.Visibility = artwork.Pages.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        bool multiPage = artwork.Pages.Count > 1;
+        bool isSingle = _layoutMode == ViewerLayoutMode.SinglePage;
+
+        PageNavGroup.Visibility = multiPage ? Visibility.Visible : Visibility.Collapsed;
         PageCounterText.Text = $"{_currentPageIndex + 1} / {artwork.Pages.Count}";
         PrevPageBtn.IsEnabled = _currentPageIndex > 0;
         NextPageBtn.IsEnabled = _currentPageIndex < artwork.Pages.Count - 1;
         ZoomResetBtn.Content = $"{Math.Round(_zoomScale * 100)}%";
+
+        CanvasPageBadge.Visibility = multiPage ? Visibility.Visible : Visibility.Collapsed;
+        CanvasPageBadgeText.Text = $"{_currentPageIndex + 1} / {artwork.Pages.Count}";
+
+        SidePrevBtn.Visibility = (multiPage && isSingle && _currentPageIndex > 0)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+        SideNextBtn.Visibility = (multiPage && isSingle && _currentPageIndex < artwork.Pages.Count - 1)
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+
+        PageDotsPanel.Children.Clear();
+        if (multiPage && isSingle && artwork.Pages.Count <= 12)
+        {
+            PageDotsPanel.Visibility = Visibility.Visible;
+            for (int i = 0; i < artwork.Pages.Count; i++)
+            {
+                int target = i;
+                bool active = i == _currentPageIndex;
+                var dot = new Button
+                {
+                    Width = active ? 10 : 7,
+                    Height = active ? 10 : 7,
+                    Padding = new Thickness(0),
+                    MinWidth = 0,
+                    MinHeight = 0,
+                    CornerRadius = new CornerRadius(5),
+                    BorderThickness = new Thickness(0),
+                    Background = active
+                        ? ThemeBrushes.Get(this, "AccentFillColorDefaultBrush")
+                        : ThemeBrushes.Get(this, "TextFillColorTertiaryBrush")
+                };
+                ToolTipService.SetToolTip(dot, $"{target + 1}ページ目へ");
+                dot.Click += (_, _) => JumpToPage(target);
+                PageDotsPanel.Children.Add(dot);
+            }
+        }
+        else
+        {
+            PageDotsPanel.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private void SinglePageStage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        SetZoom(_zoomScale > 1.15 ? 1.0 : 2.0);
+        e.Handled = true;
+    }
+
+    private void SinglePageScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_zoomScale <= 1.02) return;
+        var ptr = e.GetCurrentPoint(SinglePageScrollViewer);
+        if (!ptr.Properties.IsLeftButtonPressed) return;
+        _isPanning = true;
+        _panStartPoint = ptr.Position;
+        _panStartHOffset = SinglePageScrollViewer.HorizontalOffset;
+        _panStartVOffset = SinglePageScrollViewer.VerticalOffset;
+        SinglePageScrollViewer.CapturePointer(e.Pointer);
+    }
+
+    private void SinglePageScrollViewer_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isPanning) return;
+        var pos = e.GetCurrentPoint(SinglePageScrollViewer).Position;
+        double dx = pos.X - _panStartPoint.X;
+        double dy = pos.Y - _panStartPoint.Y;
+        SinglePageScrollViewer.ChangeView(_panStartHOffset - dx, _panStartVOffset - dy, null, disableAnimation: true);
+    }
+
+    private void SinglePageScrollViewer_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isPanning) return;
+        _isPanning = false;
+        try { SinglePageScrollViewer.ReleasePointerCapture(e.Pointer); } catch { }
     }
 
     private void JumpToPage(int index)

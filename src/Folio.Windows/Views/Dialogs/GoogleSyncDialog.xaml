@@ -96,19 +96,20 @@
                 HorizontalContentAlignment="Stretch">
                 <StackPanel Spacing="8" Padding="0,4">
                     <TextBlock
+                        x:Name="OAuthInfoText"
                         Text="独自の Google Cloud プロジェクトのデスクトップアプリ用 OAuth Client ID（PKCE + ループバックリダイレクト）を使用する場合は以下に入力してください。"
                         FontSize="12"
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
                     <TextBox
                         x:Name="ClientIdBox"
-                        Header="OAuth Client ID"
+                        Header="OAuth Client ID（上書き用）"
                         PlaceholderText="xxxx.apps.googleusercontent.com"
                         LostFocus="OAuthField_LostFocus"
                         TextChanged="ClientIdBox_TextChanged" />
                     <PasswordBox
                         x:Name="ClientSecretBox"
-                        Header="Client Secret（任意）"
+                        Header="Client Secret（任意・上書き用）"
                         PlaceholderText="GOCSPX-..."
                         LostFocus="OAuthField_LostFocus" />
                     <Button

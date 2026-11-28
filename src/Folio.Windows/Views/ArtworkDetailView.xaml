@@ -11,10 +11,11 @@
             <ColumnDefinition x:Name="InspectorColumn" Width="336" />
         </Grid.ColumnDefinitions>
 
-        <!-- Left: Artwork Viewer Canvas -->
+        <!-- Left: Artwork Viewer Canvas (X / Twitter-style dark theater stage) -->
         <Grid
             x:Name="CanvasHost"
             Grid.Column="0"
+            Background="#101014"
             AllowDrop="True"
             DragOver="Canvas_DragOver"
             DragLeave="Canvas_DragLeave"
@@ -28,23 +29,32 @@
                 HorizontalScrollBarVisibility="Auto"
                 VerticalScrollBarVisibility="Auto"
                 ZoomMode="Disabled"
+                Visibility="Collapsed"
                 ViewChanged="VerticalScrollViewer_ViewChanged">
                 <StackPanel
                     x:Name="VerticalPagesPanel"
                     HorizontalAlignment="Center"
                     Spacing="16"
-                    Padding="24,24,24,96" />
+                    Padding="24,56,24,96" />
             </ScrollViewer>
 
-            <!-- Single Page Canvas -->
+            <!-- Single Page / X-style Carousel Canvas -->
             <ScrollViewer
                 x:Name="SinglePageScrollViewer"
                 HorizontalScrollBarVisibility="Auto"
                 VerticalScrollBarVisibility="Auto"
                 ZoomMode="Disabled"
-                Visibility="Collapsed">
-                <Grid HorizontalAlignment="Center" VerticalAlignment="Center" Padding="24,24,24,92">
-                    <Border CornerRadius="6">
+                PointerPressed="SinglePageScrollViewer_PointerPressed"
+                PointerMoved="SinglePageScrollViewer_PointerMoved"
+                PointerReleased="SinglePageScrollViewer_PointerReleased"
+                PointerCaptureLost="SinglePageScrollViewer_PointerReleased">
+                <Grid
+                    x:Name="SinglePageStage"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Padding="52,48,52,86"
+                    DoubleTapped="SinglePageStage_DoubleTapped">
+                    <Border CornerRadius="4">
                         <controls:AsyncArtworkImage
                             x:Name="SinglePageImage"
                             FullResolution="True"
@@ -52,6 +62,64 @@
                     </Border>
                 </Grid>
             </ScrollViewer>
+
+            <!-- X-style Left / Right Side Page Navigation Overlay Buttons -->
+            <Button
+                x:Name="SidePrevBtn"
+                HorizontalAlignment="Left"
+                VerticalAlignment="Center"
+                Margin="14,0,0,0"
+                Width="40"
+                Height="40"
+                Padding="0"
+                CornerRadius="20"
+                Background="#99141418"
+                BorderBrush="#44FFFFFF"
+                BorderThickness="1"
+                Foreground="White"
+                ToolTipService.ToolTip="前のページ (←)"
+                Visibility="Collapsed"
+                Click="PrevPage_Click">
+                <FontIcon Glyph="&#xE76B;" FontSize="15" />
+            </Button>
+
+            <Button
+                x:Name="SideNextBtn"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Center"
+                Margin="0,0,14,0"
+                Width="40"
+                Height="40"
+                Padding="0"
+                CornerRadius="20"
+                Background="#99141418"
+                BorderBrush="#44FFFFFF"
+                BorderThickness="1"
+                Foreground="White"
+                ToolTipService.ToolTip="次のページ (→)"
+                Visibility="Collapsed"
+                Click="NextPage_Click">
+                <FontIcon Glyph="&#xE76C;" FontSize="15" />
+            </Button>
+
+            <!-- Top-Left & Top-Right Floating Pill Badges -->
+            <Border
+                x:Name="CanvasPageBadge"
+                HorizontalAlignment="Right"
+                VerticalAlignment="Top"
+                Margin="16"
+                Padding="10,4"
+                CornerRadius="12"
+                Background="#99141418"
+                BorderBrush="#33FFFFFF"
+                BorderThickness="1"
+                Visibility="Collapsed">
+                <TextBlock
+                    x:Name="CanvasPageBadgeText"
+                    Foreground="White"
+                    FontSize="12"
+                    FontWeight="SemiBold" />
+            </Border>
 
             <!-- Empty Pages Fallback -->
             <StackPanel
@@ -119,17 +187,20 @@
                     <toolkit:Segmented
                         x:Name="LayoutSegmented"
                         SelectionChanged="LayoutSegmented_SelectionChanged">
-                        <toolkit:SegmentedItem ToolTipService.ToolTip="連続スクロール表示" Tag="vertical">
+                        <toolkit:SegmentedItem ToolTipService.ToolTip="縦スクロール表示" Tag="vertical">
                             <toolkit:SegmentedItem.Icon>
                                 <FontIcon Glyph="&#xE8FD;" FontSize="13" />
                             </toolkit:SegmentedItem.Icon>
                         </toolkit:SegmentedItem>
-                        <toolkit:SegmentedItem ToolTipService.ToolTip="1ページ表示" Tag="single">
+                        <toolkit:SegmentedItem ToolTipService.ToolTip="横スライド表示（X風）" Tag="single">
                             <toolkit:SegmentedItem.Icon>
                                 <FontIcon Glyph="&#xE8B9;" FontSize="13" />
                             </toolkit:SegmentedItem.Icon>
                         </toolkit:SegmentedItem>
                     </toolkit:Segmented>
+
+                    <!-- Page Dot Indicators (for 2..12 pages in X-style SinglePage mode) -->
+                    <StackPanel x:Name="PageDotsPanel" Orientation="Horizontal" Spacing="5" VerticalAlignment="Center" Margin="4,0" Visibility="Collapsed" />
 
                     <!-- Multi-page nav -->
                     <StackPanel x:Name="PageNavGroup" Orientation="Horizontal" Spacing="4" Visibility="Collapsed">
