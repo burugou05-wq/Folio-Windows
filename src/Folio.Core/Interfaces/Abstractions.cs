@@ -1,4 +1,5 @@
 using Folio.Core.Models;
+using Folio.Core.Services;
 
 namespace Folio.Core.Interfaces;
 
@@ -19,6 +20,10 @@ public interface ILibraryStorage
     GoogleAuthTokens? LoadAuthTokens();
     Task SaveAuthTokensAsync(GoogleAuthTokens tokens, CancellationToken ct = default);
     void ClearAuthTokens();
+
+    PixivSession? LoadPixivSession();
+    Task SavePixivSessionAsync(PixivSession session, CancellationToken ct = default);
+    void ClearPixivSession();
 
     Task<ArtworkPage> ImportImageFileAsync(string sourcePath, Guid artworkId, CancellationToken ct = default);
     Task<string> WriteSyncedPageDataAsync(byte[] data, Guid artworkId, ArtworkPage page, CancellationToken ct = default);

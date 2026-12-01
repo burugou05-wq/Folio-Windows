@@ -45,6 +45,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     private readonly DispatcherQueue _dispatcher;
     private readonly LibraryStorage _storage;
     private readonly GoogleAuthService _authService;
+    private readonly PixivAuthService _pixivAuthService;
     private readonly LibrarySyncService _syncService;
     private readonly OnnxVisualAnalyzer _visualAnalyzer;
     private readonly AppUpdater _updater;
@@ -58,6 +59,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public LibraryStore Store => _store;
     public LibraryStorage Storage => _storage;
     public GoogleAuthService AuthService => _authService;
+    public PixivAuthService PixivAuthService => _pixivAuthService;
     public OnnxVisualAnalyzer VisualAnalyzer => _visualAnalyzer;
     public AppUpdater Updater => _updater;
     public UiSettingsService UiSettings => _uiSettings;
@@ -65,7 +67,8 @@ public partial class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<ArtworkCardItem> DisplayedResults { get; } = [];
 
     [ObservableProperty] public partial string SearchText { get; set; } = string.Empty;
-    [ObservableProperty] public partial SearchMode SearchMode { get; set; } = SearchMode.Text;
+    [ObservableProperty] public partial SearchMode SearchMode { get; set; } = SearchMode.Unified;
+    [ObservableProperty] public partial MediaKindFilter MediaKindFilter { get; set; } = MediaKindFilter.All;
     [ObservableProperty] public partial SortOrder SortOrder { get; set; } = SortOrder.Newest;
     [ObservableProperty] public partial double ThumbnailSize { get; set; } = 200;
     [ObservableProperty] public partial bool IsSidebarOpen { get; set; } = true;
@@ -109,6 +112,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
         _storage.EnsureDirectories();
         _uiSettings = new UiSettingsService(_storage.RootDirectory);
         _authService = new GoogleAuthService(_storage);
+        _pixivAuthService = new PixivAuthService(_storage);
         _syncService = new LibrarySyncService(_authService);
         _visualAnalyzer = new OnnxVisualAnalyzer();
         _updater = new AppUpdater();
@@ -124,6 +128,7 @@ public partial class MainViewModel : ObservableObject, IDisposable
 
         _store.StateChanged += OnStoreStateChanged;
         _authService.StateChanged += OnStoreStateChanged;
+        _pixivAuthService.StateChanged += OnStoreStateChanged;
     }
 
     public async Task InitializeAsync()
@@ -149,6 +154,15 @@ public partial class MainViewModel : ObservableObject, IDisposable
     {
         _store.SearchMode = value;
         DebouncedRefreshSearch(immediate: true);
+    }
+
+    partial void OnMediaKindFilterChanged(MediaKindFilter value)
+    {
+        if (_store.SelectedMediaKindFilter != value)
+        {
+            _store.SelectedMediaKindFilter = value;
+        }
+        _ = RefreshFilteredResultsAsync();
     }
 
     partial void OnSortOrderChanged(SortOrder value)
@@ -185,6 +199,10 @@ public partial class MainViewModel : ObservableObject, IDisposable
         if (SearchMode != _store.SearchMode)
         {
             SearchMode = _store.SearchMode;
+        }
+        if (MediaKindFilter != _store.SelectedMediaKindFilter)
+        {
+            MediaKindFilter = _store.SelectedMediaKindFilter;
         }
 
         if (_store.SelectedArtwork is null && IsFullScreen)

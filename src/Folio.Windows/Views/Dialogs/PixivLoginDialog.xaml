@@ -1,0 +1,73 @@
+<ContentDialog
+    x:Class="Folio.Windows.Views.Dialogs.PixivLoginDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="pixiv にログイン"
+    PrimaryButtonText="ログイン状態を反映"
+    CloseButtonText="閉じる"
+    DefaultButton="None"
+    PrimaryButtonClick="ContentDialog_PrimaryButtonClick">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">620</x:Double>
+    </ContentDialog.Resources>
+
+    <StackPanel Spacing="10" Width="520" Padding="0,4,0,0">
+        <Grid ColumnSpacing="8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBlock
+                Grid.Column="0"
+                Text="公式ページで pixiv にサインインすると、あなたのアカウント設定（R-18 表示など）で閲覧できる作品をリンクから保存できます。ログインが完了すると自動で閉じます。"
+                Style="{StaticResource CaptionTextBlockStyle}"
+                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                TextWrapping="Wrap" />
+            <ProgressRing
+                x:Name="LoadingRing"
+                Grid.Column="1"
+                Width="18"
+                Height="18"
+                IsActive="True"
+                VerticalAlignment="Center" />
+        </Grid>
+
+        <Border
+            Height="360"
+            CornerRadius="8"
+            BorderBrush="{ThemeResource ControlStrokeColorDefaultBrush}"
+            BorderThickness="1"
+            Background="{ThemeResource LayerFillColorDefaultBrush}">
+            <WebView2 x:Name="LoginWebView" />
+        </Border>
+
+        <TextBlock
+            x:Name="StatusText"
+            Foreground="{ThemeResource SystemFillColorCautionBrush}"
+            FontSize="12"
+            TextWrapping="Wrap"
+            Visibility="Collapsed" />
+
+        <Expander Header="上級者向け: PHPSESSID を直接入力" HorizontalAlignment="Stretch">
+            <Grid ColumnSpacing="8" Padding="0,6,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <PasswordBox
+                    x:Name="ManualSessionBox"
+                    Grid.Column="0"
+                    PlaceholderText="PHPSESSID（例: 12345678_xxxxxxxx...）"
+                    PasswordChanged="ManualSessionBox_PasswordChanged" />
+                <Button
+                    x:Name="SaveManualBtn"
+                    Grid.Column="1"
+                    Content="保存"
+                    Style="{StaticResource AccentButtonStyle}"
+                    IsEnabled="False"
+                    Click="SaveManual_Click" />
+            </Grid>
+        </Expander>
+    </StackPanel>
+</ContentDialog>

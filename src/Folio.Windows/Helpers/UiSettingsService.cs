@@ -22,6 +22,8 @@ public sealed class UiSettings
     public double ThumbnailSize { get; set; } = 200;
     public bool AutoCheckUpdatesOnLaunch { get; set; } = true;
     public ThemePreference Theme { get; set; } = ThemePreference.System;
+    public ViewerLayoutMode ViewerLayoutMode { get; set; } = ViewerLayoutMode.SinglePage;
+    public bool InspectorVisible { get; set; } = true;
 }
 
 public sealed class UiSettingsService

@@ -18,6 +18,7 @@ public sealed partial class GalleryGridView : UserControl
     private string _activeContextKey = string.Empty;
     private bool _wasDetailShowing;
     private double? _pendingRestoreOffset;
+    private bool _suppressMediaKindSelection;
 
     public event Action? RequestImportFromFiles;
     public event Action? RequestImportFromX;
@@ -47,7 +48,7 @@ public sealed partial class GalleryGridView : UserControl
     }
 
     private string BuildContextKey() =>
-        $"{ViewModel.Store.SelectedFilter.Title}|{ViewModel.SearchText}|{ViewModel.SearchMode}|{ViewModel.SortOrder}|{ViewModel.Store.SimilarityAnchorId}";
+        $"{ViewModel.Store.SelectedFilter.Title}|{ViewModel.Store.SelectedMediaKindFilter}|{ViewModel.SearchText}|{ViewModel.SortOrder}|{ViewModel.Store.SimilarityAnchorId}";
 
     private void ArtworksGrid_Loaded(object sender, RoutedEventArgs e)
     {
@@ -133,6 +134,19 @@ public sealed partial class GalleryGridView : UserControl
         var totalArtworks = ViewModel.Store.Artworks.Count;
         var displayedCount = ViewModel.DisplayedResults.Count;
 
+        _suppressMediaKindSelection = true;
+        MediaKindSegmented.SelectedIndex = ViewModel.MediaKindFilter switch
+        {
+            MediaKindFilter.Illustration => 1,
+            MediaKindFilter.Manga => 2,
+            _ => 0
+        };
+        _suppressMediaKindSelection = false;
+        SubheaderBar.Visibility = totalArtworks > 0 ? Visibility.Visible : Visibility.Collapsed;
+        SubheaderSummaryText.Text = totalArtworks > 0
+            ? $"{displayedCount} / {totalArtworks} 作品"
+            : string.Empty;
+
         if (ViewModel.SimilarityAnchorArtwork is { } anchor)
         {
             SimilarityBanner.Visibility = Visibility.Visible;
@@ -154,9 +168,7 @@ public sealed partial class GalleryGridView : UserControl
             EmptyLibraryPanel.Visibility = Visibility.Collapsed;
             EmptySearchPanel.Visibility = Visibility.Visible;
             ArtworksGrid.Visibility = Visibility.Collapsed;
-            EmptySearchDescription.Text = ViewModel.SearchMode == SearchMode.Ai
-                ? "AI検索のキーワードを変えるか、文字検索に切り替えてお試しください。"
-                : "検索条件やフィルタを変更してお試しください。";
+            EmptySearchDescription.Text = "検索条件や種別（すべて / イラスト / 漫画）・フィルタを変更してお試しください。";
             ClearSearchButton.Visibility = string.IsNullOrEmpty(ViewModel.SearchText)
                 ? Visibility.Collapsed
                 : Visibility.Visible;
@@ -260,6 +272,18 @@ public sealed partial class GalleryGridView : UserControl
         flyout.Items.Add(deleteItem);
 
         flyout.ShowAt(fe, e.GetPosition(fe));
+    }
+
+    private void MediaKindSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressMediaKindSelection || ViewModel is null) return;
+        if (MediaKindSegmented.SelectedItem is not CommunityToolkit.WinUI.Controls.SegmentedItem item) return;
+        ViewModel.MediaKindFilter = (item.Tag as string) switch
+        {
+            "illustration" => MediaKindFilter.Illustration,
+            "manga" => MediaKindFilter.Manga,
+            _ => MediaKindFilter.All
+        };
     }
 
     private void ClearSimilarity_Click(object sender, RoutedEventArgs e) => ViewModel.Store.ClearSimilaritySearch();

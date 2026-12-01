@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using Folio.Core.Helpers;
 using Folio.Core.Models;
 using Folio.Core.Store;
 using Folio.Storage;
@@ -123,7 +124,9 @@ public class StorageAndStoreTests : IDisposable
         Assert.Equal(160, artwork.Pages[0].PixelHeight);
         Assert.Equal(200, artwork.Pages[1].PixelWidth);
         Assert.Equal(["霊夢"], artwork.Characters);
-        Assert.Equal(["青", "風景"], artwork.Tags);
+        Assert.Equal(["青", "風景"], artwork.UserVisibleTags);
+        Assert.Equal(ArtworkMediaKind.Illustration, artwork.MediaKind);
+        Assert.Contains("イラスト", artwork.Tags);
 
         // Byte-for-byte original preservation check
         var storedPath1 = storage.GetFilePath(artwork.Pages[0]);
@@ -192,5 +195,52 @@ public class StorageAndStoreTests : IDisposable
 
         storage.ClearAuthTokens();
         Assert.Null(storage.LoadAuthTokens());
+    }
+
+    [Fact]
+    public void NaturalStringComparer_AndExpandImagePaths_SortNumerically()
+    {
+        var folder = Path.Combine(_tempRoot, "MangaChapter");
+        Directory.CreateDirectory(folder);
+        var p10 = Path.Combine(folder, "page10.png");
+        var p2 = Path.Combine(folder, "page2.png");
+        var p1 = Path.Combine(folder, "page1.png");
+        TestImageHelper.CreateSolidPng(p10, 10, 10, 10, 8, 8);
+        TestImageHelper.CreateSolidPng(p2, 10, 10, 10, 8, 8);
+        TestImageHelper.CreateSolidPng(p1, 10, 10, 10, 8, 8);
+
+        var expanded = LibraryStorage.ExpandImagePaths([folder]);
+        Assert.Equal(["page1.png", "page2.png", "page10.png"], expanded.Select(Path.GetFileName).ToList());
+    }
+
+    [Fact]
+    public async Task MediaKindFilter_AndReservedTagConversion_WorkInLibraryStore()
+    {
+        var img = Path.Combine(_tempRoot, "art.png");
+        TestImageHelper.CreateSolidPng(img, 50, 120, 200, 16, 16);
+
+        var storage = new LibraryStorage(Path.Combine(_tempRoot, "MediaStore"));
+        var store = new LibraryStore(storage);
+        await store.LoadAsync();
+
+        var illust = await store.CreateArtworkAsync(
+            [img], "イラスト作品", "作者A", WorkKind.Original, ArtworkMediaKind.Illustration, "", [], ["風景"], []);
+        var manga = await store.CreateArtworkAsync(
+            [img], "漫画作品", "作者B", WorkKind.Original, ArtworkMediaKind.Manga, "", [], ["4コマ"], []);
+
+        store.SelectedMediaKindFilter = MediaKindFilter.Manga;
+        var mangaOnly = await store.GetFilteredResultsAsync();
+        Assert.Single(mangaOnly);
+        Assert.Equal(manga.Id, mangaOnly[0].Id);
+
+        store.SelectedMediaKindFilter = MediaKindFilter.Illustration;
+        var illustOnly = await store.GetFilteredResultsAsync();
+        Assert.Single(illustOnly);
+        Assert.Equal(illust.Id, illustOnly[0].Id);
+
+        // Reserved tag input ("漫画") should switch MediaKind cleanly and hide from AllTags
+        await store.AddTagAsync("漫画", illust.Id);
+        Assert.Equal(ArtworkMediaKind.Manga, store.GetArtwork(illust.Id)!.MediaKind);
+        Assert.DoesNotContain(store.AllTags, t => t.Name is "イラスト" or "漫画");
     }
 }

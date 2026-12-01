@@ -80,6 +80,12 @@ public sealed partial class ArtworkDetailView : UserControl
     public void Bind(MainViewModel vm)
     {
         _vm = vm;
+        _layoutMode = _vm.UiSettings.Current.ViewerLayoutMode;
+        _isInspectorVisible = _vm.UiSettings.Current.InspectorVisible;
+        _suppressEditorEvents = true;
+        LayoutSegmented.SelectedIndex = _layoutMode == ViewerLayoutMode.VerticalScroll ? 0 : 1;
+        _suppressEditorEvents = false;
+        UpdateInspectorVisibility();
         _vm.StoreUpdated += OnStoreUpdated;
         OnStoreUpdated();
     }
@@ -165,6 +171,11 @@ public sealed partial class ArtworkDetailView : UserControl
                 ? new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(255, 229, 160, 13))
                 : ThemeBrushes.Get(this, "TextFillColorPrimaryBrush");
 
+            MediaKindBadgeText.Text = artwork.MediaKind.DisplayName();
+            MediaKindBadge.Background = artwork.MediaKind == ArtworkMediaKind.Manga
+                ? new SolidColorBrush(Microsoft.UI.ColorHelper.FromArgb(40, 230, 126, 34))
+                : ThemeBrushes.Get(this, "SubtleFillColorSecondaryBrush");
+
             KindBadgeText.Text = artwork.WorkKind.DisplayName();
             if (artwork.WorkKind == WorkKind.Derivative && !string.IsNullOrWhiteSpace(artwork.SourceSeries))
             {
@@ -182,6 +193,7 @@ public sealed partial class ArtworkDetailView : UserControl
             if (NoteBox.FocusState == FocusState.Unfocused) NoteBox.Text = artwork.Note;
 
             FilterByArtistLink.Visibility = string.IsNullOrWhiteSpace(artwork.Artist) ? Visibility.Collapsed : Visibility.Visible;
+            MediaKindSegmented.SelectedIndex = artwork.MediaKind == ArtworkMediaKind.Manga ? 1 : 0;
             WorkKindSegmented.SelectedIndex = artwork.WorkKind == WorkKind.Derivative ? 1 : 0;
 
             SourceSeriesPanel.Visibility = artwork.WorkKind == WorkKind.Derivative ? Visibility.Visible : Visibility.Collapsed;
@@ -193,7 +205,7 @@ public sealed partial class ArtworkDetailView : UserControl
             RebuildSeriesSuggestions(artwork);
 
             CharactersEditor.SetData(artwork.Characters, _vm.Store.AllCharacters.Select(c => c.Name).ToList());
-            TagsEditor.SetData(artwork.Tags, _vm.Store.AllTags.Select(t => t.Name).ToList());
+            TagsEditor.SetData(artwork.UserVisibleTags, _vm.Store.AllTags.Select(t => t.Name).ToList());
 
             RebuildSourceLinks(artwork);
             RebuildPagesList(artwork);
@@ -610,13 +622,13 @@ public sealed partial class ArtworkDetailView : UserControl
         }
     }
 
-    private void SinglePageStage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    private void Stage_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         SetZoom(_zoomScale > 1.15 ? 1.0 : 2.0, preserveCenter: true);
         e.Handled = true;
     }
 
-    private void SinglePageStage_ManipulationDelta(object sender, ManipulationDeltaRoutedEventArgs e)
+    private void Stage_ManipulationDelta(object sender, ManipulationDeltaRoutedEventArgs e)
     {
         if (Math.Abs(e.Delta.Scale - 1.0f) > 0.002f)
         {
@@ -625,42 +637,60 @@ public sealed partial class ArtworkDetailView : UserControl
         }
     }
 
-    private void SinglePageScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e)
+    private void SinglePageScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerPressed(SinglePageScrollViewer, e);
+
+    private void SinglePageScrollViewer_PointerMoved(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerMoved(SinglePageScrollViewer, e);
+
+    private void SinglePageScrollViewer_PointerReleased(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerReleased(SinglePageScrollViewer, e);
+
+    private void VerticalScrollViewer_PointerPressed(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerPressed(VerticalScrollViewer, e);
+
+    private void VerticalScrollViewer_PointerMoved(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerMoved(VerticalScrollViewer, e);
+
+    private void VerticalScrollViewer_PointerReleased(object sender, PointerRoutedEventArgs e) =>
+        HandleScrollViewerPointerReleased(VerticalScrollViewer, e);
+
+    private void HandleScrollViewerPointerPressed(ScrollViewer sv, PointerRoutedEventArgs e)
     {
         if (_zoomScale <= 1.02) return;
-        var ptr = e.GetCurrentPoint(SinglePageScrollViewer);
+        var ptr = e.GetCurrentPoint(sv);
         if (!ptr.Properties.IsLeftButtonPressed) return;
         _isPanArmed = true;
         _isPanning = false;
         _panStartPoint = ptr.Position;
-        _panStartHOffset = SinglePageScrollViewer.HorizontalOffset;
-        _panStartVOffset = SinglePageScrollViewer.VerticalOffset;
+        _panStartHOffset = sv.HorizontalOffset;
+        _panStartVOffset = sv.VerticalOffset;
     }
 
-    private void SinglePageScrollViewer_PointerMoved(object sender, PointerRoutedEventArgs e)
+    private void HandleScrollViewerPointerMoved(ScrollViewer sv, PointerRoutedEventArgs e)
     {
         if (!_isPanArmed && !_isPanning) return;
-        var pos = e.GetCurrentPoint(SinglePageScrollViewer).Position;
+        var pos = e.GetCurrentPoint(sv).Position;
         double dx = pos.X - _panStartPoint.X;
         double dy = pos.Y - _panStartPoint.Y;
         if (_isPanArmed && (Math.Abs(dx) > 4 || Math.Abs(dy) > 4))
         {
             _isPanArmed = false;
             _isPanning = true;
-            SinglePageScrollViewer.CapturePointer(e.Pointer);
+            sv.CapturePointer(e.Pointer);
         }
         if (_isPanning)
         {
-            SinglePageScrollViewer.ChangeView(_panStartHOffset - dx, _panStartVOffset - dy, null, disableAnimation: true);
+            sv.ChangeView(_panStartHOffset - dx, _panStartVOffset - dy, null, disableAnimation: true);
         }
     }
 
-    private void SinglePageScrollViewer_PointerReleased(object sender, PointerRoutedEventArgs e)
+    private void HandleScrollViewerPointerReleased(ScrollViewer sv, PointerRoutedEventArgs e)
     {
         _isPanArmed = false;
         if (!_isPanning) return;
         _isPanning = false;
-        try { SinglePageScrollViewer.ReleasePointerCapture(e.Pointer); } catch { }
+        try { sv.ReleasePointerCapture(e.Pointer); } catch { }
     }
 
     private void JumpToPage(int index)
@@ -751,6 +781,7 @@ public sealed partial class ArtworkDetailView : UserControl
                 {
                     _currentPageIndex = i;
                     UpdateHud(art);
+                    RebuildPagesList(art);
                 }
                 break;
             }
@@ -795,12 +826,15 @@ public sealed partial class ArtworkDetailView : UserControl
 
     private void LayoutSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_vm is null || LayoutSegmented.SelectedItem is not CommunityToolkit.WinUI.Controls.SegmentedItem item) return;
+        if (_suppressEditorEvents || _vm is null || LayoutSegmented.SelectedItem is not CommunityToolkit.WinUI.Controls.SegmentedItem item) return;
         _layoutMode = string.Equals(item.Tag as string, "single", StringComparison.Ordinal)
             ? ViewerLayoutMode.SinglePage
             : ViewerLayoutMode.VerticalScroll;
+        _vm.UiSettings.Current.ViewerLayoutMode = _layoutMode;
+        _vm.UiSettings.Save();
         if (_vm.SelectedArtwork is { } art)
         {
+            UpdateHud(art);
             RebuildCanvas(art, resetScroll: false);
         }
     }
@@ -828,6 +862,8 @@ public sealed partial class ArtworkDetailView : UserControl
     private void ToggleInspector_Click(object sender, RoutedEventArgs e)
     {
         _isInspectorVisible = !_isInspectorVisible;
+        _vm.UiSettings.Current.InspectorVisible = _isInspectorVisible;
+        _vm.UiSettings.Save();
         UpdateInspectorVisibility();
     }
 
@@ -927,6 +963,19 @@ public sealed partial class ArtworkDetailView : UserControl
     {
         if (_suppressEditorEvents || _vm.SelectedArtwork is not { } art) return;
         if (art.Note != NoteBox.Text) await _vm.Store.UpdateArtworkAsync(art with { Note = NoteBox.Text });
+    }
+
+    private async void MediaKindSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressEditorEvents || _vm?.SelectedArtwork is not { } art) return;
+        if (MediaKindSegmented.SelectedItem is not CommunityToolkit.WinUI.Controls.SegmentedItem item) return;
+        var kind = string.Equals(item.Tag as string, "manga", StringComparison.Ordinal)
+            ? ArtworkMediaKind.Manga
+            : ArtworkMediaKind.Illustration;
+        if (art.MediaKind != kind)
+        {
+            await _vm.Store.SetMediaKindAsync(kind, art.Id);
+        }
     }
 
     private async void WorkKindSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)

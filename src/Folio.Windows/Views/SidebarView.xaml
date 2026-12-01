@@ -13,45 +13,62 @@
             <StackPanel x:Name="SectionsPanel" Spacing="6" />
         </ScrollViewer>
 
-        <!-- Bottom Pinned Google Drive Sync Status -->
+        <!-- Bottom Pinned Google Drive Sync Status & Help -->
         <Border
             Grid.Row="1"
             BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
             BorderThickness="0,1,0,0"
             Padding="6">
-            <Button
-                HorizontalAlignment="Stretch"
-                HorizontalContentAlignment="Stretch"
-                Background="Transparent"
-                BorderThickness="0"
-                Padding="8,7"
-                Click="SyncStatusButton_Click">
-                <Grid ColumnSpacing="9">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <FontIcon
-                        x:Name="SyncStatusIcon"
-                        Grid.Column="0"
-                        Glyph="&#xE753;"
-                        FontSize="16"
-                        VerticalAlignment="Center" />
-                    <StackPanel Grid.Column="1" Spacing="1">
-                        <TextBlock
-                            Text="Google Drive 同期"
-                            FontSize="12"
-                            FontWeight="SemiBold" />
-                        <TextBlock
-                            x:Name="SyncStatusSubtitle"
-                            Text="未連携・クリックで設定"
-                            FontSize="11"
-                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                            TextTrimming="CharacterEllipsis"
-                            MaxLines="1" />
-                    </StackPanel>
-                </Grid>
-            </Button>
+            <Grid ColumnSpacing="4">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button
+                    Grid.Column="0"
+                    HorizontalAlignment="Stretch"
+                    HorizontalContentAlignment="Stretch"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="8,7"
+                    Click="SyncStatusButton_Click">
+                    <Grid ColumnSpacing="9">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <FontIcon
+                            x:Name="SyncStatusIcon"
+                            Grid.Column="0"
+                            Glyph="&#xE753;"
+                            FontSize="16"
+                            VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock
+                                Text="Google Drive 同期"
+                                FontSize="12"
+                                FontWeight="SemiBold" />
+                            <TextBlock
+                                x:Name="SyncStatusSubtitle"
+                                Text="未連携・クリックで設定"
+                                FontSize="11"
+                                Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                TextTrimming="CharacterEllipsis"
+                                MaxLines="1" />
+                        </StackPanel>
+                    </Grid>
+                </Button>
+                <Button
+                    Grid.Column="1"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    Padding="9,8"
+                    VerticalAlignment="Center"
+                    ToolTipService.ToolTip="Folio ヘルプ・ショートカット (F1 / Ctrl+?)"
+                    Click="HelpButton_Click">
+                    <FontIcon Glyph="&#xE897;" FontSize="14" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Button>
+            </Grid>
         </Border>
     </Grid>
 </UserControl>

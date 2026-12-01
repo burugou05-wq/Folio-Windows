@@ -48,9 +48,10 @@ public sealed partial class SemanticSearchEngine
 
         return mode switch
         {
+            SearchMode.Unified => UnifiedSearch(trimmed, artworks, queryEmbedding),
             SearchMode.Text => TextSearch(trimmed, artworks),
             SearchMode.Ai => AiSearch(trimmed, artworks, queryEmbedding),
-            _ => TextSearch(trimmed, artworks)
+            _ => UnifiedSearch(trimmed, artworks, queryEmbedding)
         };
     }
 
@@ -77,7 +78,82 @@ public sealed partial class SemanticSearchEngine
         {
             queryEmbedding = await visualAnalyzer.EncodeTextQueryAsync(trimmed, ct);
         }
-        return AiSearch(trimmed, artworks, queryEmbedding);
+
+        return mode == SearchMode.Ai
+            ? AiSearch(trimmed, artworks, queryEmbedding)
+            : UnifiedSearch(trimmed, artworks, queryEmbedding);
+    }
+
+    /// <summary>
+    /// Unified search combining strict metadata matching (prioritized) and on-device AI/color/tone matching.
+    /// </summary>
+    public async Task<IReadOnlyList<ArtworkSearchResult>> UnifiedSearchAsync(
+        string query,
+        IReadOnlyList<Artwork> artworks,
+        IVisualAnalyzer? visualAnalyzer,
+        CancellationToken ct = default)
+    {
+        var trimmed = query.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return artworks.Select(a => new ArtworkSearchResult(a)).ToList();
+        }
+
+        float[]? queryEmbedding = null;
+        if (visualAnalyzer is not null && visualAnalyzer.IsSemanticModelReady)
+        {
+            queryEmbedding = await visualAnalyzer.EncodeTextQueryAsync(trimmed, ct);
+        }
+        return UnifiedSearch(trimmed, artworks, queryEmbedding);
+    }
+
+    public IReadOnlyList<ArtworkSearchResult> UnifiedSearch(
+        string query,
+        IReadOnlyList<Artwork> artworks,
+        float[]? queryEmbedding = null)
+    {
+        var trimmed = query.Trim();
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            return artworks.Select(a => new ArtworkSearchResult(a)).ToList();
+        }
+
+        var textResults = TextSearch(trimmed, artworks);
+        var aiResults = AiSearch(trimmed, artworks, queryEmbedding);
+
+        var aiById = aiResults.ToDictionary(r => r.Id);
+        var seen = new HashSet<Guid>();
+        var merged = new List<ArtworkSearchResult>();
+
+        foreach (var textHit in textResults)
+        {
+            seen.Add(textHit.Id);
+            aiById.TryGetValue(textHit.Id, out var aiHit);
+            var combinedReasons = textHit.Reasons.ToList();
+            if (aiHit is not null)
+            {
+                foreach (var reason in aiHit.Reasons)
+                {
+                    if (reason != "メタデータ一致" && !combinedReasons.Contains(reason, StringComparer.Ordinal))
+                    {
+                        combinedReasons.Add(reason);
+                    }
+                }
+            }
+
+            var combinedScore = 10.0 + textHit.Score * 2.0 + (aiHit?.Score ?? 0.0) * 0.5;
+            merged.Add(new ArtworkSearchResult(textHit.Artwork, combinedScore, combinedReasons));
+        }
+
+        foreach (var aiHit in aiResults)
+        {
+            if (seen.Add(aiHit.Id))
+            {
+                merged.Add(aiHit);
+            }
+        }
+
+        return merged.OrderByDescending(r => r.Score).ToList();
     }
 
     public IReadOnlyList<ArtworkSearchResult> FindVisuallySimilar(

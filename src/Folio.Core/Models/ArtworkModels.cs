@@ -12,6 +12,40 @@ public enum WorkKind
     Derivative
 }
 
+public enum ArtworkMediaKind
+{
+    Illustration,
+    Manga
+}
+
+public enum MediaKindFilter
+{
+    All,
+    Illustration,
+    Manga
+}
+
+public static class ArtworkMediaKindExtensions
+{
+    public static readonly IReadOnlySet<string> ReservedTagNames =
+        new HashSet<string>(StringComparer.Ordinal) { "イラスト", "漫画" };
+
+    public static string DisplayName(this ArtworkMediaKind kind) => kind switch
+    {
+        ArtworkMediaKind.Manga => "漫画",
+        _ => "イラスト"
+    };
+
+    public static string TagName(this ArtworkMediaKind kind) => kind.DisplayName();
+
+    public static string Title(this MediaKindFilter filter) => filter switch
+    {
+        MediaKindFilter.Illustration => "イラスト",
+        MediaKindFilter.Manga => "漫画",
+        _ => "すべて"
+    };
+}
+
 public static class WorkKindExtensions
 {
     public static string DisplayName(this WorkKind kind) => kind switch
@@ -342,6 +376,29 @@ public sealed record Artwork
             return string.IsNullOrEmpty(trimmed) ? "作者未設定" : trimmed;
         }
     }
+
+    /// <summary>
+    /// Derives media kind from reserved compatibility tags ("漫画" -> Manga, otherwise Illustration).
+    /// </summary>
+    [JsonIgnore]
+    public ArtworkMediaKind MediaKind =>
+        Tags.Contains("漫画", StringComparer.Ordinal) ? ArtworkMediaKind.Manga : ArtworkMediaKind.Illustration;
+
+    /// <summary>
+    /// Tags excluding reserved media-kind compatibility tags for clean UI display.
+    /// </summary>
+    [JsonIgnore]
+    public IReadOnlyList<string> UserVisibleTags =>
+        Tags.Where(t => !ArtworkMediaKindExtensions.ReservedTagNames.Contains(t)).ToList();
+
+    public Artwork WithMediaKind(ArtworkMediaKind kind)
+    {
+        var filtered = Tags
+            .Where(t => !ArtworkMediaKindExtensions.ReservedTagNames.Contains(t))
+            .ToList();
+        filtered.Add(kind.TagName());
+        return this with { Tags = filtered };
+    }
 }
 
 public enum SidebarFilterKind
@@ -386,6 +443,7 @@ public readonly record struct SidebarFilter(SidebarFilterKind Kind, string Value
 
 public enum SearchMode
 {
+    Unified,
     Text,
     Ai
 }

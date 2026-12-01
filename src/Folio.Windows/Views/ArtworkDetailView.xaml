@@ -29,12 +29,19 @@
                 VerticalScrollBarVisibility="Auto"
                 ZoomMode="Disabled"
                 Visibility="Collapsed"
-                ViewChanged="VerticalScrollViewer_ViewChanged">
+                ViewChanged="VerticalScrollViewer_ViewChanged"
+                PointerPressed="VerticalScrollViewer_PointerPressed"
+                PointerMoved="VerticalScrollViewer_PointerMoved"
+                PointerReleased="VerticalScrollViewer_PointerReleased"
+                PointerCaptureLost="VerticalScrollViewer_PointerReleased">
                 <StackPanel
                     x:Name="VerticalPagesPanel"
                     HorizontalAlignment="Center"
                     Spacing="16"
-                    Padding="24,56,24,96" />
+                    Padding="24,56,24,96"
+                    ManipulationMode="System,Scale"
+                    ManipulationDelta="Stage_ManipulationDelta"
+                    DoubleTapped="Stage_DoubleTapped" />
             </ScrollViewer>
 
             <!-- Single Page / X-style Carousel Canvas -->
@@ -53,8 +60,8 @@
                     VerticalAlignment="Center"
                     Padding="52,48,52,86"
                     ManipulationMode="System,Scale"
-                    ManipulationDelta="SinglePageStage_ManipulationDelta"
-                    DoubleTapped="SinglePageStage_DoubleTapped">
+                    ManipulationDelta="Stage_ManipulationDelta"
+                    DoubleTapped="Stage_DoubleTapped">
                     <Border CornerRadius="4">
                         <controls:AsyncArtworkImage
                             x:Name="SinglePageImage"
@@ -341,6 +348,13 @@
 
                         <StackPanel Orientation="Horizontal" Spacing="8">
                             <Border
+                                x:Name="MediaKindBadge"
+                                Padding="8,3"
+                                CornerRadius="4"
+                                Background="{ThemeResource SubtleFillColorSecondaryBrush}">
+                                <TextBlock x:Name="MediaKindBadgeText" FontSize="11" FontWeight="SemiBold" />
+                            </Border>
+                            <Border
                                 x:Name="KindBadge"
                                 Padding="8,3"
                                 CornerRadius="4"
@@ -390,6 +404,17 @@
                                 HorizontalSpacing="6"
                                 VerticalSpacing="6"
                                 Visibility="Collapsed" />
+                        </StackPanel>
+
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="種別" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <toolkit:Segmented
+                                x:Name="MediaKindSegmented"
+                                HorizontalAlignment="Stretch"
+                                SelectionChanged="MediaKindSegmented_SelectionChanged">
+                                <toolkit:SegmentedItem Content="イラスト" Tag="illustration" />
+                                <toolkit:SegmentedItem Content="漫画" Tag="manga" />
+                            </toolkit:Segmented>
                         </StackPanel>
 
                         <StackPanel Spacing="6">

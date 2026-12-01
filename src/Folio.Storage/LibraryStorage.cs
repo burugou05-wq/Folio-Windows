@@ -2,8 +2,10 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using Folio.Core.Helpers;
 using Folio.Core.Interfaces;
 using Folio.Core.Models;
+using Folio.Core.Services;
 using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.Streams;
@@ -26,6 +28,7 @@ public sealed class LibraryStorage : ILibraryStorage
     public string SyncConfigPath => Path.Combine(RootDirectory, "sync-config.json");
     public string ProtectedTokensPath => Path.Combine(RootDirectory, "auth-tokens.dat");
     public string LegacyTokensPath => Path.Combine(RootDirectory, "auth-tokens.json");
+    public string ProtectedPixivSessionPath => Path.Combine(RootDirectory, "pixiv-session.dat");
     public string CacheDbPath => Path.Combine(RootDirectory, "folio-cache.db");
     public string ThumbCacheDirectory => Path.Combine(RootDirectory, "ThumbCache");
 
@@ -192,19 +195,10 @@ public sealed class LibraryStorage : ILibraryStorage
     public GoogleAuthTokens? LoadAuthTokens()
     {
         EnsureDirectories();
-        if (File.Exists(ProtectedTokensPath))
+        var protectedTokens = LoadProtectedJson<GoogleAuthTokens>(ProtectedTokensPath);
+        if (protectedTokens is not null)
         {
-            try
-            {
-                var encrypted = File.ReadAllBytes(ProtectedTokensPath);
-                var plainBytes = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
-                var json = Encoding.UTF8.GetString(plainBytes);
-                return JsonSerializer.Deserialize<GoogleAuthTokens>(json, FolioDateCodec.SyncJsonOptions);
-            }
-            catch
-            {
-                return null;
-            }
+            return protectedTokens;
         }
 
         // Migrate legacy plaintext file if ever present
@@ -233,10 +227,7 @@ public sealed class LibraryStorage : ILibraryStorage
     public async Task SaveAuthTokensAsync(GoogleAuthTokens tokens, CancellationToken ct = default)
     {
         EnsureDirectories();
-        var json = JsonSerializer.Serialize(tokens, FolioDateCodec.SyncJsonOptions);
-        var plainBytes = Encoding.UTF8.GetBytes(json);
-        var encrypted = ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
-        await WriteAtomicBytesAsync(ProtectedTokensPath, encrypted, ct);
+        await SaveProtectedJsonAsync(ProtectedTokensPath, tokens, ct);
         if (File.Exists(LegacyTokensPath))
         {
             try { File.Delete(LegacyTokensPath); } catch { }
@@ -247,6 +238,47 @@ public sealed class LibraryStorage : ILibraryStorage
     {
         try { if (File.Exists(ProtectedTokensPath)) File.Delete(ProtectedTokensPath); } catch { }
         try { if (File.Exists(LegacyTokensPath)) File.Delete(LegacyTokensPath); } catch { }
+    }
+
+    public PixivSession? LoadPixivSession()
+    {
+        EnsureDirectories();
+        return LoadProtectedJson<PixivSession>(ProtectedPixivSessionPath);
+    }
+
+    public Task SavePixivSessionAsync(PixivSession session, CancellationToken ct = default)
+    {
+        EnsureDirectories();
+        return SaveProtectedJsonAsync(ProtectedPixivSessionPath, session, ct);
+    }
+
+    public void ClearPixivSession()
+    {
+        try { if (File.Exists(ProtectedPixivSessionPath)) File.Delete(ProtectedPixivSessionPath); } catch { }
+    }
+
+    private static T? LoadProtectedJson<T>(string path) where T : class
+    {
+        if (!File.Exists(path)) return null;
+        try
+        {
+            var encrypted = File.ReadAllBytes(path);
+            var plainBytes = ProtectedData.Unprotect(encrypted, null, DataProtectionScope.CurrentUser);
+            var json = Encoding.UTF8.GetString(plainBytes);
+            return JsonSerializer.Deserialize<T>(json, FolioDateCodec.SyncJsonOptions);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static async Task SaveProtectedJsonAsync<T>(string path, T value, CancellationToken ct)
+    {
+        var json = JsonSerializer.Serialize(value, FolioDateCodec.SyncJsonOptions);
+        var plainBytes = Encoding.UTF8.GetBytes(json);
+        var encrypted = ProtectedData.Protect(plainBytes, null, DataProtectionScope.CurrentUser);
+        await WriteAtomicBytesAsync(path, encrypted, ct);
     }
 
     public async Task<ArtworkPage> ImportImageFileAsync(string sourcePath, Guid artworkId, CancellationToken ct = default)
@@ -341,7 +373,7 @@ public sealed class LibraryStorage : ILibraryStorage
                         var name = Path.GetFileName(p);
                         return !name.StartsWith('.') && IsSupportedImagePath(p);
                     })
-                    .OrderBy(p => Path.GetFileName(p), StringComparer.CurrentCultureIgnoreCase)
+                    .OrderBy(p => Path.GetFileName(p), NaturalStringComparer.Instance)
                     .ToList();
                 result.AddRange(files);
             }

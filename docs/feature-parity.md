@@ -1,9 +1,9 @@
 # macOS版とWindows版の機能互換性チェックリスト（Feature Parity）
 
 参照元:
-- macOS版: `burugou05-wq/Folio` (`v1.1.2` / `main`)
+- macOS版: `burugou05-wq/Folio` (`main`)
 - Android版: `burugou05-wq/Folio-Android`
-- Windows版: `Folio-Windows` (`v1.0.0`)
+- Windows版: `Folio-Windows` (`v1.1.0`)
 
 ## 1. ライブラリ管理・ナビゲーション
 
@@ -11,10 +11,11 @@
 | --- | --- | --- | --- | --- |
 | すべての作品 / お気に入り / 複数ページ作品 | `SidebarView.swift`, `LibraryStore.swift` | `SidebarView.xaml.cs`, `LibraryStore.cs` | 実装・UI確認済 | 件数表示・選択ハイライト対応 |
 | オリジナル / 二次創作の分類 | `SidebarView.swift`, `ArtworkModels.swift` | `SidebarView.xaml.cs`, `ArtworkModels.cs` | 実装・単体テスト済 | - |
-| 作者 / キャラクター / 元作品 / タグ別分類と件数 | `LibraryStore.swift` (`allArtists` 等) | `LibraryStore.cs` (`AllArtists` 等) | 実装・UI確認済 | 件数降順＋名前順ソート |
-| サイドバー開閉状態の永続化 | `SidebarView.swift` (`@AppStorage`) | `UiSettingsService.cs` (`ui-settings.json`) | 実装・UI確認済 | セクション単位の開閉も保存 |
+| イラスト / 漫画 種別管理・絞り込み | `ArtworkModels.swift`, `MainContentView.swift` | `ArtworkModels.cs`, `GalleryGridView.xaml.cs` | 実装・単体テスト済 | 予約タグ（`イラスト`/`漫画`）互換、サブヘッダー切替、`UserVisibleTags` 分離 |
+| 作者 / キャラクター / 元作品 / タグ別分類と件数 | `LibraryStore.swift` (`allArtists` 等) | `LibraryStore.cs` (`AllArtists` 等) | 実装・UI確認済 | 件数降順＋自然順ソート |
+| サイドバー開閉状態の永続化 | `SidebarView.swift` (`@AppStorage`) | `UiSettingsService.cs` (`ui-settings.json`) | 実装・UI確認済 | セクション単位・ビューアレイアウト・インスペクタ状態も保存 |
 | ナビゲーション履歴（戻る・進む） | `LibraryStore.swift` (`goBack`/`goForward`) | `LibraryStore.cs` (`GoBack`/`GoForward`) | 単体テスト済 | 削除済み作品の自動スキップ対応、`Alt+Left`/`Alt+Right` |
-| 並び替え（新しい順 / 古い順 / タイトル順 / 作者順） | `MainContentView.swift`, `LibraryStore.swift` | `MainWindow.xaml.cs`, `LibraryStore.cs` | 実装・UI確認済 | - |
+| 並び替え（新しい順 / 古い順 / タイトル順 / 作者順） | `MainContentView.swift`, `LibraryStore.swift` | `MainWindow.xaml.cs`, `LibraryStore.cs` | 実装・UI確認済 | 自然順ソート（`NaturalStringComparer` / `StrCmpLogicalW`）対応 |
 | メタデータからの直接絞り込み | `ArtworkDetailView.swift` | `ArtworkDetailView.xaml.cs`, `ChipTokenEditor.xaml.cs` | 実装・UI確認済 | 作者・元作品・キャラ・タグをクリックで絞り込み |
 
 ## 2. 作品メタデータ・インポート
@@ -30,30 +31,31 @@
 | 元画像の無劣化保存・解像度・サイズ記録 | `LibraryStorage.swift` (`CGImageSource`) | `LibraryStorage.cs` (WIC `BitmapDecoder`) | SHA-256一致テスト済 | EXIF Orientation 5〜8 の縦横入替対応 |
 | サムネイル非同期生成・キャッシュ | `ThumbnailCache.swift` (`NSCache`) | `ThumbnailCache.cs` + `AsyncArtworkImage.cs` | 実装・UI確認済 | 最大400件 / 96MB LRU、バックグラウンドWICデコード |
 
-## 3. X（Twitter）リンクからの作品取得
+## 3. X（Twitter）・pixiv リンクからの作品取得
 
 | 機能 | macOS版 参照実装 | Windows版 実装 | 検証結果 | 備考・未対応事項 |
 | --- | --- | --- | --- | --- |
-| 投稿URL / `pbs.twimg.com` URL 解析 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | 単体テスト済 | `x.com`, `twitter.com`, `fxtwitter`, `vxtwitter` 対応 |
-| `fxtwitter` / `vxtwitter` 経由の複数画像取得 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | モックHTTP統合テスト済 | `name=orig` → `name=large` フォールバック |
-| `@handle` 作者自動補完・出典リンク保持 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | 単体テスト済 | 認証/制限回避は未実装（仕様通り尊重） |
-| 進捗表示・キャンセル・エラー時一時ファイル削除 | `XLinkImportSheet.swift` | `XLinkImportDialog.xaml.cs`, `XMediaDownloader.cs` | 統合テスト済 | 即時追加スイッチ、インポート前プレビュー対応 |
+| 投稿URL / `pbs.twimg.com` / pixiv URL 解析 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | 単体テスト済 | `x.com`, `twitter.com`, `fxtwitter`, `vxtwitter`, `pixiv.net`, `i.pximg.net` 対応 |
+| `fxtwitter` / `vxtwitter` / pixiv API 経由の複数画像取得 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | モックHTTP統合テスト済 | `name=orig` / pixiv `original` 優先、種別・区分・タグ・メモ自動推定 |
+| pixiv アプリ内ログイン（R-18等対応） | `PixivAuthService.swift`, `PixivLoginSheet.swift` | `PixivAuthService.cs`, `PixivLoginDialog.xaml.cs` | 単体テスト済 | WebView2 + `PHPSESSID` 手動入力フォールバック、DPAPI 暗号化保存 |
+| `@handle` 作者自動補完・出典リンク保持 | `XMediaDownloader.swift` | `XMediaDownloader.cs` | 単体テスト済 | X 非公開投稿等の認証回避は未実装（仕様通り尊重） |
+| 進捗表示・キャンセル・エラー時一時ファイル削除 | `XLinkImportSheet.swift` | `XLinkImportDialog.xaml.cs`, `XMediaDownloader.cs` | 統合テスト済 | 即時追加スイッチ、インポート前プレビュー、ログイン再試行導線対応 |
 
 ## 4. 作品ビューア・UI・Windows最適化
 
 | 機能 | macOS版 参照実装 | Windows版 実装 | 検証結果 | 備考・未対応事項 |
 | --- | --- | --- | --- | --- |
-| 作品一覧 / 2ペイン詳細 / 全画面表示 | `MainContentView.swift`, `ArtworkDetailView.swift` | `MainWindow.xaml.cs`, `ArtworkDetailView.xaml.cs` | 実装・UI確認済 | `F11` 全画面切替、`Esc` 解除 |
-| 連続縦スクロール / 1ページ表示 / 前後ページ移動 | `ArtworkDetailView.swift` | `ArtworkDetailView.xaml.cs` | 実装・UI確認済 | 左右矢印キーでのページ送り |
-| ズームイン / アウト / リセット / Fit | `ArtworkDetailView.swift` | `ArtworkDetailView.xaml.cs` | 実装済 | `Ctrl++` / `Ctrl+-` / `Ctrl+0` / `Ctrl+ホイール` |
+| 作品一覧 / 2ペイン詳細 / 全画面表示 | `MainContentView.swift`, `ArtworkDetailView.swift` | `MainWindow.xaml.cs`, `ArtworkDetailView.xaml.cs` | 実装・UI確認済 | `F11` 全画面切替、`Esc` 解除、外部解除同期 |
+| 連続縦スクロール / 1ページ表示 / 前後ページ移動 | `ArtworkDetailView.swift` | `ArtworkDetailView.xaml.cs` | 実装・UI確認済 | 左右矢印キー・スワイプページ送り、表示形式永続化、縦スクロール追従 |
+| ズームイン / アウト / リセット / Fit / パン | `ArtworkDetailView.swift` | `ArtworkDetailView.xaml.cs` | 実装済 | 1ページ・縦スクロール両方でダブルタップ・ピンチ・ドラッグ移動・`Ctrl+ホイール`対応 |
 | Fluent Design (Mica / Acrylic / ライト・ダーク) | SwiftUI Liquid Glass | WinUI 3 `MicaBackdrop` + `AcrylicBrush` | 実装・スクリーンショット確認済 | Windows 11 ネイティブタイトルバー統合 |
-| キーボードショートカット・コンテキストメニュー | `FolioApp.swift`, `GalleryGridView.swift` | `MainWindow.xaml.cs`, `GalleryGridView.xaml.cs` | 実装済 | `Ctrl+F`, `Ctrl+O`/`Ctrl+N`, `Ctrl+L`, `Ctrl+Shift+S`, `Alt+矢印` |
+| ヘルプ・ショートカット画面・キーボード操作 | `HelpSheet.swift`, `FolioApp.swift` | `HelpDialog.xaml.cs`, `MainWindow.xaml.cs` | 実装済 | `F1`/`Ctrl+?`, `Ctrl+F`, `Ctrl+O`/`Ctrl+N`, `Ctrl+L`, `Ctrl+Shift+S`, `Alt+矢印` |
 
 ## 5. オンデバイス AI 検索
 
 | 機能 | macOS版 参照実装 | Windows版 実装 | 検証結果 | 備考・未対応事項 |
 | --- | --- | --- | --- | --- |
-| 通常の文字検索（重み付け・AND検索） | `SemanticSearchEngine.swift` | `SemanticSearchEngine.cs` | 単体テスト済 | タイトル/作者/元作品/キャラ/タグ/リンク/メモ |
+| 統合検索（文字検索 ＋ AI検索の自動併用） | `SemanticSearchEngine.swift` (`unifiedSearch`) | `SemanticSearchEngine.cs` (`UnifiedSearchAsync`) | 単体テスト済 | タイトル/作者/元作品/キャラ/タグ/リンク/メモ＋色調・CLIP意味検索を単一検索バーで統合 |
 | 色合い・明るさ・彩度プロファイル（HSV 24x24） | `VisualIndexer.swift` | `ColorProfileExtractor.cs` | 単体テスト済 | macOSと同一の色相バケット・日本語タグ |
 | ローカルAI画像/テキスト埋め込み検索（日英） | Apple Vision + NaturalLanguage | `OnnxVisualAnalyzer.cs` (`clip-japanese-base-v2-onnx`) | DirectML・CPU両環境テスト済 | DirectML GPU推論＋CPU自動フォールバック |
 | 似たイラスト検索（視覚的類似） | `VNFeaturePrintObservation` | 256次元CLIP特徴コサイン類似度 | 統合テスト済 | Apple Vision特徴と非互換のため端末ごとにローカル再解析 |

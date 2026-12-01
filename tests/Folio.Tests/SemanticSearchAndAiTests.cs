@@ -133,4 +133,45 @@ public class SemanticSearchAndAiTests : IDisposable
         var libJson = await File.ReadAllTextAsync(storage.MetadataPath);
         Assert.DoesNotContain("featureVector", libJson, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public async Task UnifiedSearch_PrioritizesTextMatchesAndMergesAiColorResults()
+    {
+        var nightArt = new Artwork
+        {
+            Title = "月夜の海",
+            Artist = "海野",
+            VisualAnalysis = new VisualAnalysis
+            {
+                ColorTags = ["青", "暗い", "夜"],
+                AverageBrightness = 0.25,
+                AverageSaturation = 0.45
+            }
+        };
+        var sunnyArt = new Artwork
+        {
+            Title = "ひまわり畑",
+            Artist = "陽向",
+            VisualAnalysis = new VisualAnalysis
+            {
+                ColorTags = ["黄", "明るい"],
+                AverageBrightness = 0.85,
+                AverageSaturation = 0.70
+            }
+        };
+        var artworks = new[] { sunnyArt, nightArt };
+        var engine = new SemanticSearchEngine();
+
+        var textHit = await engine.UnifiedSearchAsync("海野", artworks, visualAnalyzer: null);
+        Assert.Single(textHit);
+        Assert.Equal(nightArt.Id, textHit[0].Id);
+        Assert.Contains("作者", textHit[0].Reasons);
+
+        var aiHit = await engine.UnifiedSearchAsync("夜空", artworks, visualAnalyzer: null);
+        Assert.NotEmpty(aiHit);
+        Assert.Equal(nightArt.Id, aiHit[0].Id);
+
+        var noHit = await engine.UnifiedSearchAsync("存在しない固有名詞XYZ", artworks, visualAnalyzer: null);
+        Assert.Empty(noHit);
+    }
 }

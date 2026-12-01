@@ -101,19 +101,11 @@
                 Spacing="6"
                 VerticalAlignment="Center">
 
-                <toolkit:Segmented
-                    x:Name="SearchModeSegmented"
-                    SelectionChanged="SearchModeSegmented_SelectionChanged"
-                    ToolTipService.ToolTip="通常の文字検索とローカルAI検索を切り替えます">
-                    <toolkit:SegmentedItem Content="文字検索" Tag="text" />
-                    <toolkit:SegmentedItem Content="AI検索" Tag="ai" />
-                </toolkit:Segmented>
-
                 <AutoSuggestBox
                     x:Name="SearchBox"
-                    Width="256"
+                    Width="280"
                     QueryIcon="Find"
-                    PlaceholderText="タイトル・作者・タグ・URLで検索 (Ctrl+F)"
+                    PlaceholderText="作品・作者・タグ・色や雰囲気（例: 夜空、パステル）で検索 (Ctrl+F)"
                     AutomationProperties.Name="検索ボックス"
                     TextChanged="SearchBox_TextChanged" />
 
@@ -165,6 +157,12 @@
                                     <FontIcon Glyph="&#xE896;" />
                                 </MenuFlyoutItem.Icon>
                             </MenuFlyoutItem>
+                            <MenuFlyoutSeparator />
+                            <MenuFlyoutItem Text="ヘルプ・ショートカット..." Click="HelpMenu_Click">
+                                <MenuFlyoutItem.Icon>
+                                    <FontIcon Glyph="&#xE897;" />
+                                </MenuFlyoutItem.Icon>
+                            </MenuFlyoutItem>
                         </MenuFlyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
@@ -201,11 +199,11 @@
                     </Grid>
                 </Button>
 
-                <!-- Add from X link -->
+                <!-- Add from X / pixiv link -->
                 <Button
                     x:Name="XLinkBtn"
                     Padding="8,6"
-                    ToolTipService.ToolTip="Xのリンクから作品を追加 (Ctrl+L)"
+                    ToolTipService.ToolTip="X / pixiv のリンクから作品を追加 (Ctrl+L)"
                     Click="XLinkBtn_Click">
                     <FontIcon Glyph="&#xE71B;" FontSize="14" />
                 </Button>

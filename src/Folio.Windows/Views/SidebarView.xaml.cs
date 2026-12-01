@@ -11,6 +11,7 @@ public sealed partial class SidebarView : UserControl
 {
     private MainViewModel _vm = null!;
     public event Action? SyncSettingsRequested;
+    public event Action? HelpRequested;
 
     public SidebarView()
     {
@@ -241,4 +242,5 @@ public sealed partial class SidebarView : UserControl
     }
 
     private void SyncStatusButton_Click(object sender, RoutedEventArgs e) => SyncSettingsRequested?.Invoke();
+    private void HelpButton_Click(object sender, RoutedEventArgs e) => HelpRequested?.Invoke();
 }

@@ -1,0 +1,71 @@
+<ContentDialog
+    x:Class="Folio.Windows.Views.Dialogs.HelpDialog"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Title="Folio ヘルプ・ガイド"
+    CloseButtonText="閉じる"
+    DefaultButton="Close">
+
+    <ContentDialog.Resources>
+        <x:Double x:Key="ContentDialogMaxWidth">780</x:Double>
+    </ContentDialog.Resources>
+
+    <Grid Width="680" Height="460" ColumnSpacing="0">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="190" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Category List -->
+        <ListView
+            x:Name="CategoryList"
+            Grid.Column="0"
+            SelectionMode="Single"
+            Padding="0,4,8,4"
+            BorderBrush="{ThemeResource DividerStrokeColorDefaultBrush}"
+            BorderThickness="0,0,1,0"
+            SelectionChanged="CategoryList_SelectionChanged">
+            <ListViewItem Tag="importing">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE896;" FontSize="14" />
+                    <TextBlock Text="取り込み・X / pixiv" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+            <ListViewItem Tag="viewer">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE91B;" FontSize="14" />
+                    <TextBlock Text="ビューア操作" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+            <ListViewItem Tag="search">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE721;" FontSize="14" />
+                    <TextBlock Text="検索・AI検索" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+            <ListViewItem Tag="sync">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE753;" FontSize="14" />
+                    <TextBlock Text="Google Drive 同期" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+            <ListViewItem Tag="shortcuts">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE765;" FontSize="14" />
+                    <TextBlock Text="ショートカット" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+            <ListViewItem Tag="faq">
+                <StackPanel Orientation="Horizontal" Spacing="10" Padding="2,4">
+                    <FontIcon Glyph="&#xE897;" FontSize="14" />
+                    <TextBlock Text="Q&amp;A・アプリ情報" FontSize="13" />
+                </StackPanel>
+            </ListViewItem>
+        </ListView>
+
+        <!-- Category Details -->
+        <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="18,4,4,4">
+            <StackPanel x:Name="ContentPanel" Spacing="12" />
+        </ScrollViewer>
+    </Grid>
+</ContentDialog>

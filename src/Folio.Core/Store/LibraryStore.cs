@@ -1,3 +1,4 @@
+using Folio.Core.Helpers;
 using Folio.Core.Interfaces;
 using Folio.Core.Models;
 using Folio.Core.Services;
@@ -6,6 +7,7 @@ namespace Folio.Core.Store;
 
 public sealed record NavigationSnapshot(
     SidebarFilter SelectedFilter,
+    MediaKindFilter SelectedMediaKindFilter,
     Guid? SelectedArtworkId,
     Guid? SimilarityAnchorId,
     string SearchText,
@@ -43,8 +45,9 @@ public sealed class LibraryStore
         }
     }
     public SidebarFilter SelectedFilter { get; set; } = SidebarFilter.All;
+    public MediaKindFilter SelectedMediaKindFilter { get; set; } = MediaKindFilter.All;
     public string SearchText { get; set; } = string.Empty;
-    public SearchMode SearchMode { get; set; } = SearchMode.Text;
+    public SearchMode SearchMode { get; set; } = SearchMode.Unified;
     public SortOrder SortOrder { get; set; } = SortOrder.Newest;
     public Guid? SelectedArtworkId { get; set; }
     public Guid? SimilarityAnchorId { get; set; }
@@ -60,6 +63,9 @@ public sealed class LibraryStore
     public List<string> PendingImportPaths { get; private set; } = [];
     public string PendingImportTitle { get; private set; } = string.Empty;
     public string PendingImportArtist { get; private set; } = string.Empty;
+    public WorkKind? PendingImportWorkKind { get; private set; }
+    public ArtworkMediaKind? PendingImportMediaKind { get; private set; }
+    public List<string> PendingImportTags { get; private set; } = [];
     public string PendingImportSourceUrl { get; private set; } = string.Empty;
     public string PendingImportSourceLabel { get; private set; } = string.Empty;
     public string PendingImportNote { get; private set; } = string.Empty;
@@ -142,7 +148,7 @@ public sealed class LibraryStore
     public int DerivativeCount => SnapshotArtworks().Count(a => a.WorkKind == WorkKind.Derivative);
     public int MultiPageCount => SnapshotArtworks().Count(a => a.Pages.Count > 1);
 
-    public IReadOnlyList<CountedName> AllTags => CountStrings(SnapshotArtworks().Select(a => (IEnumerable<string>)a.Tags));
+    public IReadOnlyList<CountedName> AllTags => CountStrings(SnapshotArtworks().Select(a => (IEnumerable<string>)a.UserVisibleTags));
     public IReadOnlyList<CountedName> AllCharacters => CountStrings(SnapshotArtworks().Select(a => (IEnumerable<string>)a.Characters));
 
     public IReadOnlyList<CountedName> AllArtists
@@ -184,7 +190,9 @@ public sealed class LibraryStore
         var snapshot = SnapshotArtworks();
         if (SimilarityAnchorId is Guid anchorId && snapshot.FirstOrDefault(a => a.Id == anchorId) is { } anchor)
         {
-            var similar = _searchEngine.FindVisuallySimilar(anchor, snapshot);
+            var similar = _searchEngine.FindVisuallySimilar(anchor, snapshot)
+                .Where(r => MatchesMediaKind(r.Artwork))
+                .ToList();
             var trimmedSimQuery = SearchText.Trim();
             if (string.IsNullOrEmpty(trimmedSimQuery))
             {
@@ -200,7 +208,7 @@ public sealed class LibraryStore
             return similar.Where(s => matchIds.Contains(s.Id)).ToList();
         }
 
-        var filtered = snapshot.Where(MatchesSelectedFilter).ToList();
+        var filtered = snapshot.Where(a => MatchesMediaKind(a) && MatchesSelectedFilter(a)).ToList();
         var trimmed = SearchText.Trim();
         if (!string.IsNullOrEmpty(trimmed))
         {
@@ -215,7 +223,9 @@ public sealed class LibraryStore
         var snapshot = SnapshotArtworks();
         if (SimilarityAnchorId is Guid anchorId && snapshot.FirstOrDefault(a => a.Id == anchorId) is { } anchor)
         {
-            var similar = _searchEngine.FindVisuallySimilar(anchor, snapshot);
+            var similar = _searchEngine.FindVisuallySimilar(anchor, snapshot)
+                .Where(r => MatchesMediaKind(r.Artwork))
+                .ToList();
             var trimmedSimQuery = SearchText.Trim();
             if (string.IsNullOrEmpty(trimmedSimQuery))
             {
@@ -226,7 +236,7 @@ public sealed class LibraryStore
             return similar.Where(s => matchIds.Contains(s.Id)).ToList();
         }
 
-        var filtered = snapshot.Where(MatchesSelectedFilter).ToList();
+        var filtered = snapshot.Where(a => MatchesMediaKind(a) && MatchesSelectedFilter(a)).ToList();
         var trimmed = SearchText.Trim();
         if (!string.IsNullOrEmpty(trimmed))
         {
@@ -235,6 +245,13 @@ public sealed class LibraryStore
 
         return SortArtworks(filtered).Select(a => new ArtworkSearchResult(a)).ToList();
     }
+
+    private bool MatchesMediaKind(Artwork artwork) => SelectedMediaKindFilter switch
+    {
+        MediaKindFilter.Illustration => artwork.MediaKind == ArtworkMediaKind.Illustration,
+        MediaKindFilter.Manga => artwork.MediaKind == ArtworkMediaKind.Manga,
+        _ => true
+    };
 
     private bool MatchesSelectedFilter(Artwork artwork) => SelectedFilter.Kind switch
     {
@@ -253,11 +270,36 @@ public sealed class LibraryStore
 
     // MARK: - Mutations
 
+    public Task<Artwork> CreateArtworkAsync(
+        IReadOnlyList<string> imagePaths,
+        string title,
+        string artist,
+        WorkKind workKind,
+        string sourceSeries,
+        IReadOnlyList<string>? characters,
+        IReadOnlyList<string> tags,
+        IReadOnlyList<SourceLink> sourceLinks,
+        string note = "",
+        CancellationToken ct = default) =>
+        CreateArtworkAsync(
+            imagePaths,
+            title,
+            artist,
+            workKind,
+            ArtworkMediaKind.Illustration,
+            sourceSeries,
+            characters,
+            tags,
+            sourceLinks,
+            note,
+            ct);
+
     public async Task<Artwork> CreateArtworkAsync(
         IReadOnlyList<string> imagePaths,
         string title,
         string artist,
         WorkKind workKind,
+        ArtworkMediaKind mediaKind,
         string sourceSeries,
         IReadOnlyList<string>? characters,
         IReadOnlyList<string> tags,
@@ -281,6 +323,9 @@ public sealed class LibraryStore
             : "無題";
         if (string.IsNullOrEmpty(fallbackTitle)) fallbackTitle = "無題";
 
+        var visibleTags = NormalizeStringList(
+            tags.Where(t => !ArtworkMediaKindExtensions.ReservedTagNames.Contains(t)));
+
         var now = DateTimeOffset.UtcNow;
         var artwork = new Artwork
         {
@@ -290,14 +335,14 @@ public sealed class LibraryStore
             WorkKind = workKind,
             SourceSeries = workKind == WorkKind.Derivative ? sourceSeries.Trim() : string.Empty,
             Characters = NormalizeStringList(characters ?? []),
-            Tags = NormalizeStringList(tags),
+            Tags = visibleTags,
             SourceLinks = sourceLinks.Where(l => !string.IsNullOrWhiteSpace(l.UrlString)).ToList(),
             Pages = pages,
             Note = note.Trim(),
             IsFavorite = false,
             CreatedAt = now,
             UpdatedAt = now
-        };
+        }.WithMediaKind(mediaKind);
 
         _artworks.Insert(0, artwork);
         await SaveAsync(triggerAutoSync: true, ct);
@@ -306,10 +351,31 @@ public sealed class LibraryStore
         return artwork;
     }
 
+    public Task<List<Artwork>> CreateIndividualArtworksAsync(
+        IReadOnlyList<string> imagePaths,
+        string artist,
+        WorkKind workKind,
+        string sourceSeries,
+        IReadOnlyList<string>? characters,
+        IReadOnlyList<string> tags,
+        IReadOnlyList<SourceLink> sourceLinks,
+        CancellationToken ct = default) =>
+        CreateIndividualArtworksAsync(
+            imagePaths,
+            artist,
+            workKind,
+            ArtworkMediaKind.Illustration,
+            sourceSeries,
+            characters,
+            tags,
+            sourceLinks,
+            ct);
+
     public async Task<List<Artwork>> CreateIndividualArtworksAsync(
         IReadOnlyList<string> imagePaths,
         string artist,
         WorkKind workKind,
+        ArtworkMediaKind mediaKind,
         string sourceSeries,
         IReadOnlyList<string>? characters,
         IReadOnlyList<string> tags,
@@ -325,6 +391,7 @@ public sealed class LibraryStore
                 title,
                 artist,
                 workKind,
+                mediaKind,
                 sourceSeries,
                 characters,
                 tags,
@@ -334,6 +401,15 @@ public sealed class LibraryStore
             created.Add(item);
         }
         return created;
+    }
+
+    public async Task SetMediaKindAsync(ArtworkMediaKind mediaKind, Guid artworkId, CancellationToken ct = default)
+    {
+        var idx = _artworks.FindIndex(a => a.Id == artworkId);
+        if (idx < 0) return;
+        _artworks[idx] = _artworks[idx].WithMediaKind(mediaKind) with { UpdatedAt = DateTimeOffset.UtcNow };
+        await SaveAsync(triggerAutoSync: true, ct);
+        NotifyChanged();
     }
 
     public async Task UpdateArtworkAsync(Artwork updated, CancellationToken ct = default)
@@ -366,7 +442,19 @@ public sealed class LibraryStore
         NotifyChanged();
     }
 
-    public Task AddTagAsync(string tag, Guid artworkId) => AppendStringAsync(tag, artworkId, isCharacter: false);
+    public Task AddTagAsync(string tag, Guid artworkId)
+    {
+        var cleaned = tag.Trim();
+        if (string.Equals(cleaned, ArtworkMediaKind.Manga.TagName(), StringComparison.Ordinal))
+        {
+            return SetMediaKindAsync(ArtworkMediaKind.Manga, artworkId);
+        }
+        if (string.Equals(cleaned, ArtworkMediaKind.Illustration.TagName(), StringComparison.Ordinal))
+        {
+            return SetMediaKindAsync(ArtworkMediaKind.Illustration, artworkId);
+        }
+        return AppendStringAsync(cleaned, artworkId, isCharacter: false);
+    }
     public Task RemoveTagAsync(string tag, Guid artworkId) => RemoveStringAsync(tag, artworkId, isCharacter: false);
     public Task AddCharacterAsync(string character, Guid artworkId) => AppendStringAsync(character, artworkId, isCharacter: true);
     public Task RemoveCharacterAsync(string character, Guid artworkId) => RemoveStringAsync(character, artworkId, isCharacter: true);
@@ -594,6 +682,7 @@ public sealed class LibraryStore
 
     private NavigationSnapshot CurrentSnapshot => new(
         SelectedFilter,
+        SelectedMediaKindFilter,
         SelectedArtworkId,
         SimilarityAnchorId,
         SearchText,
@@ -621,6 +710,7 @@ public sealed class LibraryStore
     private void ApplySnapshot(NavigationSnapshot snapshot)
     {
         SelectedFilter = snapshot.SelectedFilter;
+        SelectedMediaKindFilter = snapshot.SelectedMediaKindFilter;
         SelectedArtworkId = snapshot.SelectedArtworkId;
         SimilarityAnchorId = snapshot.SimilarityAnchorId;
         SearchText = snapshot.SearchText;
@@ -648,6 +738,9 @@ public sealed class LibraryStore
         PendingImportPaths = result.ImagePaths.ToList();
         PendingImportTitle = result.SuggestedTitle;
         PendingImportArtist = result.SuggestedArtist;
+        PendingImportWorkKind = result.SuggestedWorkKind;
+        PendingImportMediaKind = result.SuggestedMediaKind;
+        PendingImportTags = result.SuggestedTags?.ToList() ?? [];
         PendingImportSourceUrl = result.SourceLink?.UrlString ?? string.Empty;
         PendingImportSourceLabel = result.SourceLink?.Label ?? string.Empty;
         PendingImportNote = result.Note;
@@ -674,6 +767,9 @@ public sealed class LibraryStore
         PendingImportPaths = [];
         PendingImportTitle = string.Empty;
         PendingImportArtist = string.Empty;
+        PendingImportWorkKind = null;
+        PendingImportMediaKind = null;
+        PendingImportTags = [];
         PendingImportSourceUrl = string.Empty;
         PendingImportSourceLabel = string.Empty;
         PendingImportNote = string.Empty;
@@ -992,7 +1088,7 @@ public sealed class LibraryStore
         return counts
             .Select(kv => new CountedName(kv.Key, kv.Value))
             .OrderByDescending(c => c.Count)
-            .ThenBy(c => c.Name, StringComparer.CurrentCultureIgnoreCase)
+            .ThenBy(c => c.Name, NaturalStringComparer.Instance)
             .ToList();
     }
 
@@ -1015,8 +1111,8 @@ public sealed class LibraryStore
     {
         SortOrder.Newest => list.OrderByDescending(a => a.CreatedAt).ToList(),
         SortOrder.Oldest => list.OrderBy(a => a.CreatedAt).ToList(),
-        SortOrder.TitleAscending => list.OrderBy(a => a.DisplayTitle, StringComparer.CurrentCultureIgnoreCase).ToList(),
-        SortOrder.ArtistAscending => list.OrderBy(a => a.DisplayArtist, StringComparer.CurrentCultureIgnoreCase).ToList(),
+        SortOrder.TitleAscending => list.OrderBy(a => a.DisplayTitle, NaturalStringComparer.Instance).ToList(),
+        SortOrder.ArtistAscending => list.OrderBy(a => a.DisplayArtist, NaturalStringComparer.Instance).ToList(),
         _ => list.OrderByDescending(a => a.CreatedAt).ToList()
     };
 }

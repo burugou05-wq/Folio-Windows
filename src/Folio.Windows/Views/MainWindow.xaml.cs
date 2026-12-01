@@ -45,7 +45,6 @@ public sealed partial class MainWindow : Window
 
         _isSuppressingUiEvents = true;
         MainSplitView.IsPaneOpen = _vm.IsSidebarOpen;
-        SearchModeSegmented.SelectedIndex = _vm.SearchMode == SearchMode.Ai ? 1 : 0;
         SyncSortMenuChecks();
         SyncThemeMenuChecks();
         _isSuppressingUiEvents = false;
@@ -55,6 +54,7 @@ public sealed partial class MainWindow : Window
         DetailView.Bind(_vm);
 
         Sidebar.SyncSettingsRequested += async () => await ShowGoogleSyncDialogAsync();
+        Sidebar.HelpRequested += async () => await ShowHelpDialogAsync();
         GalleryView.RequestImportFromFiles += async () => await OpenFileImportPickerAsync();
         GalleryView.RequestImportFromX += async () => await ShowXLinkDialogAsync();
         GalleryView.FilesDropped += async paths => await ShowImportDialogForPathsAsync(paths);
@@ -112,6 +112,20 @@ public sealed partial class MainWindow : Window
             overlapped.PreferredMinimumWidth = 880;
             overlapped.PreferredMinimumHeight = 580;
         }
+        _appWindow.Changed += AppWindow_Changed;
+    }
+
+    private void AppWindow_Changed(AppWindow sender, AppWindowChangedEventArgs args)
+    {
+        if (!args.DidPresenterChange || _vm is null) return;
+        if (_vm.IsFullScreen && sender.Presenter.Kind != AppWindowPresenterKind.FullScreen)
+        {
+            _vm.IsFullScreen = false;
+            TitleBarRow.Height = new GridLength(48);
+            AppTitleBar.Visibility = Visibility.Visible;
+            MainSplitView.IsPaneOpen = _vm.IsSidebarOpen;
+            DetailView.ApplyFullScreenPresentation(false);
+        }
     }
 
     private async Task InitializeAsync()
@@ -159,7 +173,6 @@ public sealed partial class MainWindow : Window
         GalleryView.Visibility = showingDetail ? Visibility.Collapsed : Visibility.Visible;
         DetailView.Visibility = showingDetail ? Visibility.Visible : Visibility.Collapsed;
 
-        SearchModeSegmented.Visibility = showingDetail ? Visibility.Collapsed : Visibility.Visible;
         SearchBox.Visibility = showingDetail ? Visibility.Collapsed : Visibility.Visible;
 
         if (!showingDetail && SearchBox.Text != _vm.SearchText)
@@ -289,6 +302,12 @@ public sealed partial class MainWindow : Window
             _vm.Store.GoForward();
             return;
         }
+        if (e.Key == VirtualKey.F1 || (ctrl && shift && e.Key == (VirtualKey)191))
+        {
+            e.Handled = true;
+            await ShowHelpDialogAsync();
+            return;
+        }
         if (e.Key == VirtualKey.F11 && _vm.IsShowingDetail)
         {
             e.Handled = true;
@@ -348,18 +367,6 @@ public sealed partial class MainWindow : Window
         _vm.SearchText = sender.Text ?? string.Empty;
     }
 
-    private void SearchModeSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (_isSuppressingUiEvents || SearchModeSegmented.SelectedItem is not CommunityToolkit.WinUI.Controls.SegmentedItem item) return;
-        var mode = string.Equals(item.Tag as string, "ai", StringComparison.Ordinal)
-            ? SearchMode.Ai
-            : SearchMode.Text;
-        _vm.SearchMode = mode;
-        SearchBox.PlaceholderText = mode == SearchMode.Ai
-            ? "AI検索（例: 青い夜空、透明感、猫、モノクロ）"
-            : "タイトル・作者・タグ・URLで検索 (Ctrl+F)";
-    }
-
     private void SyncSortMenuChecks()
     {
         SortNewestItem.IsChecked = _vm.SortOrder == SortOrder.Newest;
@@ -402,6 +409,8 @@ public sealed partial class MainWindow : Window
         _ = _vm.CheckForUpdatesAsync(userInitiated: true);
         await ShowUpdateDialogAsync();
     }
+
+    private async void HelpMenu_Click(object sender, RoutedEventArgs e) => await ShowHelpDialogAsync();
 
     private async void SyncBtn_Click(object sender, RoutedEventArgs e)
     {
@@ -529,11 +538,46 @@ public sealed partial class MainWindow : Window
 
     private async Task ShowXLinkDialogAsync()
     {
-        var dlg = new XLinkImportDialog(_vm);
-        await ShowContentDialogSafelyAsync(dlg);
-        if (dlg.DidQueueForEditor)
+        string? savedInput = null;
+        bool savedQuickAdd = false;
+
+        while (true)
         {
-            _vm.Store.ConsumeQueuedImportFromXLink();
+            var dlg = new XLinkImportDialog(_vm, savedInput, savedQuickAdd);
+            await ShowContentDialogSafelyAsync(dlg);
+            if (dlg.DidRequestPixivLogin)
+            {
+                savedInput = dlg.PreservedInputText;
+                savedQuickAdd = dlg.PreservedQuickAdd;
+                await ShowPixivLoginDialogAsync();
+                continue;
+            }
+            if (dlg.DidQueueForEditor)
+            {
+                _vm.Store.ConsumeQueuedImportFromXLink();
+            }
+            break;
+        }
+    }
+
+    private async Task ShowPixivLoginDialogAsync()
+    {
+        await ShowContentDialogSafelyAsync(new PixivLoginDialog(_vm.PixivAuthService));
+    }
+
+    private async Task ShowHelpDialogAsync()
+    {
+        var dlg = new HelpDialog(_vm);
+        await ShowContentDialogSafelyAsync(dlg);
+        switch (dlg.RequestedAction)
+        {
+            case HelpActionRequest.OpenSyncSettings:
+                await ShowGoogleSyncDialogAsync();
+                break;
+            case HelpActionRequest.CheckUpdates:
+                _ = _vm.CheckForUpdatesAsync(userInitiated: true);
+                await ShowUpdateDialogAsync();
+                break;
         }
     }
 

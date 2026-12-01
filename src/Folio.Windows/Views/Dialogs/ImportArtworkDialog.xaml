@@ -45,6 +45,15 @@
                 <toolkit:WrapPanel x:Name="ArtistSuggestionsPanel" HorizontalSpacing="6" VerticalSpacing="6" Visibility="Collapsed" />
             </StackPanel>
 
+            <!-- Media Kind -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="種別" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                <toolkit:Segmented x:Name="MediaKindSegmented" HorizontalAlignment="Stretch" SelectionChanged="MediaKindSegmented_SelectionChanged">
+                    <toolkit:SegmentedItem Content="イラスト" Tag="illustration" />
+                    <toolkit:SegmentedItem Content="漫画" Tag="manga" />
+                </toolkit:Segmented>
+            </StackPanel>
+
             <!-- Work Kind -->
             <StackPanel Spacing="6">
                 <TextBlock Text="区分" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />

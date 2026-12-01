@@ -16,7 +16,9 @@ public sealed partial class ImportArtworkDialog : ContentDialog
     private readonly List<string> _characters = [];
     private readonly List<string> _tags = [];
     private bool _importAsSingleArtwork = true;
+    private bool _userEditedMediaKind;
     private bool _suppressQueryEvents;
+    private bool _suppressMediaKindEvent;
     private bool _isArtistQueryActive;
     private bool _isSeriesQueryActive;
 
@@ -26,7 +28,12 @@ public sealed partial class ImportArtworkDialog : ContentDialog
         _vm = vm;
         _paths = vm.Store.PendingImportPaths.ToList();
 
-        WorkKindSegmented.SelectedIndex = 0;
+        var initialMediaKind = _vm.Store.PendingImportMediaKind
+            ?? (_paths.Count > 1 ? ArtworkMediaKind.Manga : ArtworkMediaKind.Illustration);
+        SetMediaKindSelection(initialMediaKind);
+
+        WorkKindSegmented.SelectedIndex = _vm.Store.PendingImportWorkKind == WorkKind.Derivative ? 1 : 0;
+        SeriesPanel.Visibility = WorkKindSegmented.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
 
         CharactersEditor.AllowItemClick = false;
         CharactersEditor.ItemAdded += c =>
@@ -41,9 +48,30 @@ public sealed partial class ImportArtworkDialog : ContentDialog
         };
         CharactersEditor.SetData(_characters, _vm.Store.AllCharacters.Select(x => x.Name).ToList());
 
+        foreach (var presetTag in _vm.Store.PendingImportTags)
+        {
+            if (!ArtworkMediaKindExtensions.ReservedTagNames.Contains(presetTag) &&
+                !_tags.Contains(presetTag, StringComparer.Ordinal))
+            {
+                _tags.Add(presetTag);
+            }
+        }
+
         TagsEditor.AllowItemClick = false;
         TagsEditor.ItemAdded += t =>
         {
+            if (string.Equals(t, ArtworkMediaKind.Manga.TagName(), StringComparison.Ordinal))
+            {
+                _userEditedMediaKind = true;
+                SetMediaKindSelection(ArtworkMediaKind.Manga);
+                return;
+            }
+            if (string.Equals(t, ArtworkMediaKind.Illustration.TagName(), StringComparison.Ordinal))
+            {
+                _userEditedMediaKind = true;
+                SetMediaKindSelection(ArtworkMediaKind.Illustration);
+                return;
+            }
             if (!_tags.Contains(t, StringComparer.Ordinal)) _tags.Add(t);
             TagsEditor.SetData(_tags, _vm.Store.AllTags.Select(x => x.Name).ToList());
         };
@@ -195,8 +223,30 @@ public sealed partial class ImportArtworkDialog : ContentDialog
         _importAsSingleArtwork = ImportModeRadio.SelectedIndex != 1;
         TitlePanel.Visibility = (_importAsSingleArtwork || _paths.Count <= 1) ? Visibility.Visible : Visibility.Collapsed;
         NotePanel.Visibility = (_importAsSingleArtwork || _paths.Count <= 1) ? Visibility.Visible : Visibility.Collapsed;
+        if (!_userEditedMediaKind)
+        {
+            var autoKind = _vm.Store.PendingImportMediaKind
+                ?? (_importAsSingleArtwork && _paths.Count > 1 ? ArtworkMediaKind.Manga : ArtworkMediaKind.Illustration);
+            SetMediaKindSelection(autoKind);
+        }
         UpdatePrimaryButtonLabel();
     }
+
+    private void SetMediaKindSelection(ArtworkMediaKind kind)
+    {
+        _suppressMediaKindEvent = true;
+        MediaKindSegmented.SelectedIndex = kind == ArtworkMediaKind.Manga ? 1 : 0;
+        _suppressMediaKindEvent = false;
+    }
+
+    private void MediaKindSegmented_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_suppressMediaKindEvent) return;
+        _userEditedMediaKind = true;
+    }
+
+    private ArtworkMediaKind SelectedMediaKind =>
+        MediaKindSegmented.SelectedIndex == 1 ? ArtworkMediaKind.Manga : ArtworkMediaKind.Illustration;
 
     private void UpdatePrimaryButtonLabel()
     {
@@ -230,6 +280,7 @@ public sealed partial class ImportArtworkDialog : ContentDialog
         try
         {
             var kind = WorkKindSegmented.SelectedIndex == 1 ? WorkKind.Derivative : WorkKind.Original;
+            var mediaKind = SelectedMediaKind;
             var cleanedUrl = SourceUrlBox.Text.Trim();
             var label = SourceLabelBox.Text.Trim();
             List<SourceLink> links = string.IsNullOrEmpty(cleanedUrl)
@@ -243,6 +294,7 @@ public sealed partial class ImportArtworkDialog : ContentDialog
                     TitleBox.Text,
                     ArtistBox.Text,
                     kind,
+                    mediaKind,
                     SeriesBox.Text,
                     _characters,
                     _tags,
@@ -256,6 +308,7 @@ public sealed partial class ImportArtworkDialog : ContentDialog
                     _paths,
                     ArtistBox.Text,
                     kind,
+                    mediaKind,
                     SeriesBox.Text,
                     _characters,
                     _tags,

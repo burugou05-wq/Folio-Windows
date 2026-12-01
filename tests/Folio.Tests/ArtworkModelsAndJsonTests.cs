@@ -124,4 +124,29 @@ public class ArtworkModelsAndJsonTests
         Assert.Single(list!);
         Assert.Empty(list[0].Characters);
     }
+
+    [Fact]
+    public void ArtworkMediaKind_DerivesFromReservedTagsAndHidesFromUserVisibleTags()
+    {
+        var baseArt = new Artwork
+        {
+            Title = "種別テスト",
+            Tags = ["青", "風景"]
+        };
+
+        Assert.Equal(ArtworkMediaKind.Illustration, baseArt.MediaKind);
+        Assert.Equal(["青", "風景"], baseArt.UserVisibleTags);
+
+        var mangaArt = baseArt.WithMediaKind(ArtworkMediaKind.Manga);
+        Assert.Equal(ArtworkMediaKind.Manga, mangaArt.MediaKind);
+        Assert.Contains("漫画", mangaArt.Tags);
+        Assert.DoesNotContain("イラスト", mangaArt.Tags);
+        Assert.Equal(["青", "風景"], mangaArt.UserVisibleTags);
+
+        var portable = PortableArtwork.FromArtwork(mangaArt);
+        var json = JsonSerializer.Serialize(portable, FolioDateCodec.SyncJsonOptions);
+        var roundTripped = JsonSerializer.Deserialize<PortableArtwork>(json, FolioDateCodec.SyncJsonOptions)!.ToArtwork();
+        Assert.Equal(ArtworkMediaKind.Manga, roundTripped.MediaKind);
+        Assert.Equal(["青", "風景"], roundTripped.UserVisibleTags);
+    }
 }
